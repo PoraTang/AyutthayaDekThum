@@ -1,0 +1,6 @@
+build/
+backup/
+__pycache__/
+*.pyc
+*.rbxl.lock
+*.rbxlx.lock
