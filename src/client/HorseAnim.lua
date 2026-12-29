@@ -211,7 +211,15 @@ function H.pull(m, body, speed, dt)
 		local W = walk(st.t, q); W[1] = W[1] - rg.drop
 		S = mix(S, g > 0 and mix(W, gallop(st.t), g) or W, w)
 	end
-	apply(body, rg, S, 0, st.t + st.clock * 0.35 * (1 - w), st.clock, w)
+	st.pose, st.gait = S, g
+	return apply(body, rg, S, 0, st.t + st.clock * 0.35 * (1 - w), st.clock, w), st
+end
+-- สัตว์ในคัตซีน: วิ่งตามความเร็วที่บอก คืนการขยับของลำตัวกับสถานะ (ใช้วางคนขี่)
+function H.film(m, body, speed, dt)
+	local rg = R.of(m); if not rg.gait then return H.pull(m, body, speed, dt) end
+	local st = state[m]; if not st then st = { t = 0, clock = 0, s = speed, air = 0, land = 1 }; state[m] = st end
+	st.clock = st.clock + dt; st.s = st.s + (speed - st.s) * math.min(1, dt * 6)
+	return Heavy.step(m, body, rg, st, dt), st
 end
 -- ลงจากม้าแล้ว: คืนท่าเดิมให้คนขี่
 function H.sweep()

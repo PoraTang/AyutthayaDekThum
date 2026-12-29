@@ -88,5 +88,5 @@ Run.PreRender:Connect(function(dt)
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local mute = under == 2 and 0.1 or under == 1 and 0.55 or 1
 	wind.Volume = wind.Volume + (0.3 * k * mute - wind.Volume) * math.min(1, dt * 3); hiss.Volume = hiss.Volume + (0.16 * power * mute - hiss.Volume) * math.min(1, dt * 3)
-	if now > nextBolt and k > 0.7 then nextBolt = now + rng:NextNumber(5, 13); if under ~= 2 then strike(rng:NextNumber(0.1, 0.16)) end end
+	if now > nextBolt and k > 0.7 and not me:GetAttribute("Film") then nextBolt = now + rng:NextNumber(5, 13); if under ~= 2 then strike(rng:NextNumber(0.1, 0.16)) end end
 end)

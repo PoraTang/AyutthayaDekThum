@@ -12,7 +12,7 @@ local asked = {}
 local folder = Instance.new("Folder"); folder.Name = "Duels"; folder.Parent = workspace
 local function flat(v) return V3(v.X, 0, v.Z) end
 local function live(p) local c = p.Character; local r, h = c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid"); if r and h and h.Health > 0 then return r, h, c end end
-local function busy(p) for _, k in ipairs({ "WarGate", "Trial", "Ritual", "Dressing", "Down" }) do if p:GetAttribute(k) then return true end end; local _, h, c = live(p); return not h or h.SeatPart ~= nil or C.users[p] ~= nil end
+local function busy(p) for _, k in ipairs({ "WarGate", "Trial", "Ritual", "Dressing", "Intro", "Down" }) do if p:GetAttribute(k) then return true end end; local _, h, c = live(p); return not h or h.SeatPart ~= nil or C.users[p] ~= nil end
 local function note(p, t, tone) T.send(p, "notify", t, tone) end
 local function say(p, top, main, sub, tone) T.send(p, "war", "say", top, main, sub, tone) end
 

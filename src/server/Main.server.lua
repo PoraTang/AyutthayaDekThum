@@ -91,6 +91,7 @@ for _, f in ipairs(forges) do prompt(f, "ตีอาวุธ", "ทั่ง�
 M.start(prompt); V.start(prompt); C.start(prompt); Y.start(prompt); E.start(); local Ferry = require(script.Parent.Ferry); Ferry.start()
 require(script.Parent.Rest).start(); require(script.Parent.Errands).start(prompt)
 
+local Intro = require(script.Parent.Intro); Q.film = Intro.again
 local handlers = {
 	ready = function(plr) P.push(plr) end,
 	attack = function(plr) E.attack(plr) end,
@@ -115,7 +116,9 @@ local handlers = {
 	buy = function(plr, id) Shop.buy(plr, id) end,
 	sell = function(plr, id) Shop.sell(plr, id) end,
 	use = function(plr, id) if plr:GetAttribute("Duel") then P.notify(plr, "ระหว่างดวลใช้ยาไม่ได้", "bad") else Shop.use(plr, id) end end,
-	look = function(plr, t) Dress.choose(plr, t) end,
+	look = function(plr, t) if Dress.choose(plr, t) then Intro.begin(plr) end end,
+	introReady = function(plr) Intro.ready(plr) end,
+	introDone = function(plr) Intro.done(plr) end, -- ฉากเปิดเรื่องจบหรือกดข้าม
 	horse = function(plr) if plr:GetAttribute("Duel") then P.notify(plr, "ระหว่างดวลเรียกม้าไม่ได้", "bad") elseif plr:GetAttribute("WarGate") then P.notify(plr, "ในศึกนี้เรียกม้าไม่ได้", "bad") elseif M.riding[plr] then M.dismount(plr) else M.mount(plr, St.current(plr)) end end,
 	horseBuy = function(plr, id) St.buy(plr, id) end,
 	horsePick = function(plr, id) St.pick(plr, id) end,
@@ -166,7 +169,7 @@ local function onCharacter(plr, char)
 	hum.Died:Connect(function() M.dismount(plr); C.release(plr) end)
 	P.push(plr)
 	Raid.place(plr, char)
-	Dress.character(plr, char)
+	Intro.reset(plr); Dress.character(plr, char); Intro.begin(plr)
 	War.character(plr)
 end
 local function onPlayer(plr)

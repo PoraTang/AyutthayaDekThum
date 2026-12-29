@@ -20,7 +20,7 @@ local function live(plr)
 	if r and h and h.Health > 0 then return c, r, h end
 end
 local function near(plr)
-	for _, k in ipairs({ "Dressing", "WarGate", "Duel", "Trial", "Ritual" }) do if plr:GetAttribute(k) then return false end end
+	for _, k in ipairs({ "Dressing", "Intro", "WarGate", "Duel", "Trial", "Ritual" }) do if plr:GetAttribute(k) then return false end end
 	local _, r = live(plr); return r ~= nil and flat(r.Position - CENTER).Magnitude < S.range
 end
 local function holder(plr) local d = P.get(plr); return d ~= nil and d.active[ID] ~= nil and d.active[ID] < G.questById[ID].count end
@@ -34,6 +34,7 @@ local function show(wave) workspace:SetAttribute("SitaRaid", wave and (wave == "
 ---------------- เกิดที่บ้านสีทา ----------------
 -- ตอนกด Play ใน Studio เริ่มที่บ้านสีทาจนกว่าจะผ่านเควสแรก แม้มีข้อมูลเก่าอยู่แล้ว (เกมที่เผยแพร่ไม่มีผล)
 local function newbie(d) return not workspace:GetAttribute("NoSita") and (d.home == "sita" or game:GetService("RunService"):IsStudio() and not d.done[ID]) end
+R.newbie, R.near = newbie, near
 local placed = {} -- วางตัวที่หมู่บ้านแล้วเมื่อไร
 function R.place(plr, char)
 	placed[plr] = nil; local d = P.get(plr); if not d or not newbie(d) then return end
@@ -43,7 +44,7 @@ function R.place(plr, char)
 	local to = RING + V3(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3))
 	root.Anchored = true; root.AssemblyLinearVelocity = Vector3.zero; char:PivotTo(CFrame.lookAt(to, at(S.look, to.Y))); placed[plr] = os.clock()
 	task.spawn(function() pcall(plr.RequestStreamAroundAsync, plr, to, 4) end)
-	task.delay(1.2, function() if root.Parent and not plr:GetAttribute("Dressing") then root.Anchored = false end end)
+	task.delay(1.2, function() if root.Parent and not plr:GetAttribute("Dressing") and not plr:GetAttribute("Intro") then root.Anchored = false end end)
 end
 
 ---------------- โจร ----------------

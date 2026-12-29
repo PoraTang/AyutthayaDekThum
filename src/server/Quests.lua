@@ -128,7 +128,7 @@ function Q.talk(plr, id)
 			say(plr, id, (G.idle[id] or "สวัสดี") .. "\n\n(ข้ายังมีงานใหญ่ชื่อ " .. q.title .. " แต่เจ้า" .. why .. ")"); return
 		end
 	end
-	say(plr, id, G.idle[id] or "สวัสดี")
+	say(plr, id, G.idle[id] or "สวัสดี", id == "bua" and { { id = "intro", label = "เล่าเรื่องคืนนั้นให้ฟังหน่อย" }, { id = "close", label = "ไว้ก่อน" } } or nil)
 end
 function Q.choose(plr, npcId, option)
 	local d = P.get(plr)
@@ -141,6 +141,7 @@ function Q.choose(plr, npcId, option)
 		if npcId == G.shopNpc then RS.Event:FireClient(plr, "shop") end
 		return
 	end
+	if option == "intro" then if npcId == "bua" and Q.film then Q.film(plr) end; return end -- ดูฉากเปิดเรื่องอีกครั้ง
 	local verb, id = option:match("^(%a+):([%w_]+)$")
 	if verb == "class" then if K.teach[npcId] == id then Q.learn(plr, npcId) end; return end
 	local q = id and G.questById[id]

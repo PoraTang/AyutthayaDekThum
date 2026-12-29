@@ -195,7 +195,7 @@ end
 -- far = โดนของขว้างหรือกระสุน
 function E.hurtPlayer(plr, hum, n, e, far)
 	local s = get(plr)
-	if plr:GetAttribute("Dressing") or hum:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ForceField") then return end
+	if plr:GetAttribute("Dressing") or plr:GetAttribute("Intro") or hum:FindFirstAncestorOfClass("Model"):FindFirstChildOfClass("ForceField") then return end
 	if os.clock() < s.safe then
 		s.stam = s.stam + 12 -- หลบพอดี ได้แรงคืน
 		RS.Event:FireClient(plr, "dodged"); return

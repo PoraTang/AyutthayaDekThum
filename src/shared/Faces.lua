@@ -80,6 +80,7 @@ end
 local MOODS = {
 	fight = { Brow = "brow_angry", Mouth = "mouth_flat" },
 	yell = { Brow = "brow_angry", Mouth = "mouth_grit" },
+	sad = { Brow = "brow_sad", Mouth = "mouth_frown" },
 	hurt = { Brow = "brow_sad", Mouth = "mouth_frown", Eye = "eye_shut", Iris = false },
 }
 function F.custom(part) return part:FindFirstChild("Mouth") ~= nil end

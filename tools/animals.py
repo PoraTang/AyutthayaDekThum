@@ -367,6 +367,14 @@ def _buf(c): return c[2] < -4.4 and c[1] > 5.9 or (c[2] < -4.25 and abs(c[0]) > 
 ANIMALS = {'Horse%d' % i: (globals()['b%d' % i], 'Pony' if i == 13 else 'Horse', _horse, .45, .84 if i == 13 else 1) for i in range(3, 15)}
 ANIMALS.update({'Elephant%d' % i: (globals()['e%d' % i], 'Calf' if i == 7 else 'Elephant', _ele, 0, .62 if i == 7 else 1) for i in range(1, 9)})
 ANIMALS.update({'Buffalo%d' % i: (globals()['f%d' % i], 'Buffalo', _buf, 0, 1) for i in range(1, 9)})
+# ฉากเปิดเรื่อง (ไม่มีในเมือง): ม้าขาวเกราะเหล็กของเรา และช้างศึกฝ่ายข้าศึกผ้าสีเข้ม
+def hero():
+    n = len(base(0x1D1B1E, 0x0D0C0E, 0x0B0B0C, muz=.8, eye=0xC23B22)); m = b8(); w = base(0xF4EFE6, 0xE6DDC8, 0x5A4A40, muz=0xC4B4AC); q = M(); q.J = dict(m.J); q += list(w[:n]); q += [(*p[:4], np.clip(p[4]*1.35, 0, 255), *p[5:]) for p in m[n:]]; return q
+def dark():
+    global RED, G; keep = RED, G
+    try: RED, G = 0x26303E, 0x8A8F98; return e2()
+    finally: RED, G = keep
+ANIMALS['HorseHero'] = (hero, 'Horse', _horse, .45, 1); ANIMALS['ElephantFoe'] = (dark, 'Elephant', _ele, 0, 1)
 _cache = {}
 SHADE = .8      # แสงในเกมสว่างกว่าภาพต้นแบบ จึงลดสีลง
 def parts(kind):

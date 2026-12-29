@@ -116,6 +116,11 @@ task.spawn(function()
 	local was, inside, shown = nil, 0, nil
 	local storm, cover, thick = 0, clouds.Cover, clouds.Density
 	while true do
+		-- ระหว่างฉากเปิดเรื่อง Intro.client.lua คุมแสงเองทั้งหมด
+		if Players.LocalPlayer:GetAttribute("Film") then
+			if shown ~= "film" then shown = "film"; fireflies.Enabled, petals.Enabled, dust.Enabled = false, false, false; setLanterns(false) end
+			task.wait(0.1); continue
+		end
 		local h = Lighting.ClockTime
 		-- โคมติดตั้งแต่พลบค่ำจนฟ้าสาง
 		local on = h >= 17.9 or h < 6
