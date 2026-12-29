@@ -28,6 +28,7 @@ local War = require(script.Parent.WarGate)
 local Siege = require(script.Parent.Siege)
 local Duel = require(script.Parent.Duel)
 local Raid = require(script.Parent.Raid)
+local Wild = require(script.Parent.WildHorse)
 local rng = Random.new()
 local DAY_MINUTES, NIGHT_MINUTES = 8, 4
 
@@ -119,7 +120,8 @@ local handlers = {
 	look = function(plr, t) if Dress.choose(plr, t) then Intro.begin(plr) end end,
 	introReady = function(plr) Intro.ready(plr) end,
 	introDone = function(plr) Intro.done(plr) end, -- ฉากเปิดเรื่องจบหรือกดข้าม
-	horse = function(plr) if plr:GetAttribute("Duel") then P.notify(plr, "ระหว่างดวลเรียกม้าไม่ได้", "bad") elseif plr:GetAttribute("WarGate") then P.notify(plr, "ในศึกนี้เรียกม้าไม่ได้", "bad") elseif M.riding[plr] then M.dismount(plr) else M.mount(plr, St.current(plr)) end end,
+	horse = function(plr) if plr:GetAttribute("Duel") then P.notify(plr, "ระหว่างดวลเรียกม้าไม่ได้", "bad") elseif plr:GetAttribute("WarGate") then P.notify(plr, "ในศึกนี้เรียกม้าไม่ได้", "bad") elseif M.riding[plr] then M.dismount(plr) else local id = St.current(plr); if id then M.mount(plr, id) else P.notify(plr, "ยังไม่มีม้า ได้จาก" .. G.horseById.Horse.note, "bad") end end end,
+	stray = function(plr, what) Wild.ask(plr, what) end, -- ม้าที่โจรทิ้งไว้: ตกใจ หรือป้อนหญ้า
 	horseBuy = function(plr, id) St.buy(plr, id) end,
 	horsePick = function(plr, id) St.pick(plr, id) end,
 	horseTry = function(plr, id) St.try(plr, id) end,
@@ -195,6 +197,6 @@ task.spawn(function()
 		end
 	end
 end)
-Party.start(); Daily.start(); Raid.start()
+Party.start(); Daily.start(); Raid.start(); Wild.start()
 Storm.run()
 Siege.run()

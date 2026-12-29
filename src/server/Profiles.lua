@@ -10,9 +10,14 @@ local store
 pcall(function() store = game:GetService("DataStoreService"):GetDataStore("AyutthayaRPG_v1") end)
 
 local function fresh()
-	return { money = 20, xp = 0, level = 1, path = nil, items = {}, weapons = { machete = true }, up = {}, armors = {}, active = {}, done = {}, yant = { own = {}, wear = {} }, count = {}, horses = {}, home = "sita" } -- home: ผู้เล่นใหม่เกิดที่บ้านสีทาจนกว่าจะถึงกรุง (Raid.lua)
+	return { money = 20, xp = 0, level = 1, path = nil, items = {}, weapons = {}, up = {}, armors = {}, active = {}, done = {}, yant = { own = {}, wear = {} }, count = {}, horses = {}, home = "sita", noHorse = true } -- home: ผู้เล่นใหม่เกิดที่บ้านสีทาจนกว่าจะถึงกรุง (Raid.lua)  noHorse: เริ่มมือเปล่าและยังไม่มีม้า จนจบงานจับม้า (WildHorse.lua)
 end
 function P.get(plr) return P.data[plr] end
+-- ยังไม่มีม้าตัวแรกไหม   ตอนกด Play ใน Studio เล่นงานจับม้าได้จนกว่าจะผ่าน แม้ข้อมูลเก่ามีม้าอยู่แล้ว   workspace.NoSita = ข้ามบทเริ่มต้น
+function P.foal(d)
+	if workspace:GetAttribute("NoSita") or (d.active.first_horse or 0) >= 1 then return false end
+	return d.noHorse == true or Run:IsStudio() and not d.done.first_horse
+end
 -- เจ้าของเกม (และทุกคนตอนทดสอบใน Studio) ใช้อาวุธและชุดได้ทุกแบบ โดยไม่บันทึกว่าเป็นของที่หามาได้
 P.TEST_ALL_IN_STUDIO = true
 local tester = setmetatable({}, { __mode = "k" })
@@ -158,7 +163,7 @@ function P.join(plr)
 		local result, saved = P.open(plr.UserId, session, studio and 1 or 8)
 		if result == "ok" then
 			for k, v in pairs(saved or {}) do d[k] = v end
-			if saved and next(saved) then d.home = saved.home end -- คนเก่าเกิดที่เมืองเหมือนเดิม
+			if saved and next(saved) then d.home, d.noHorse = saved.home, saved.noHorse end -- คนเก่าเกิดที่เมืองเหมือนเดิม
 			saves = true
 		elseif not studio then
 			-- ไม่ปล่อยให้เล่นต่อด้วยข้อมูลเปล่า เพราะทุกอย่างที่ทำจะหายหมด

@@ -8,7 +8,7 @@ local YT = require(RS.Shared.Yantra)
 local Q = { npcs = {} }
 
 local function available(d, q)
-	if d.active[q.id] or q.after and not d.done[q.after] or q.level and d.level < q.level then return false end
+	if d.active[q.id] or q.after and not d.done[q.after] or q.level and d.level < q.level or q.foal and not P.foal(d) then return false end
 	if q.path then return d.path ~= q.path end -- เควสเรียนอาคมทำซ้ำได้เพื่อเปลี่ยนสาย
 	return not d.done[q.id]
 end
@@ -53,6 +53,13 @@ local function finish(plr, q)
 	end
 	RS.Event:FireClient(plr, "quest", "done", q.id, r)
 	P.reward(plr, r)
+	if q.forge and q.reward.weapon then Q.arm(plr, q.reward.weapon) end
+end
+-- ช่างยื่นอาวุธให้ถึงมือ
+function Q.arm(plr, id)
+	local h, bag = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid"), plr:FindFirstChildOfClass("Backpack")
+	if not (h and bag) or h.Health <= 0 or h.SeatPart then return end
+	for _, t in ipairs(bag:GetChildren()) do if t:GetAttribute("WeaponId") == id then h:EquipTool(t); return end end
 end
 function Q.progress(plr, kind, target, n)
 	local d = P.get(plr)

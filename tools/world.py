@@ -577,6 +577,7 @@ def build(root):
         D.sampan(P_(*q, yw + 180*(k_ % 2), -.5), k_); moored.append(q); k_ += 1
     print('  street details', n_, 'canal traders', k_)
     if new: import ground as GD; DATA['placed'] = GD.finish(__import__('sys').modules[__name__], F, DATA); print('  ', DATA['placed'])
+    meadow(F)
     # ---- road graph and quest targets for the guide ----
     segs = [(W((a, y_)), W((b_, y_))) for y_, a, b_, w in ROAD_H] + [(W((x_, a)), W((x_, b_))) for x_, a, b_, w in ROAD_V]
     for p in PATHS + [q for q, _ in LANES] + [[PX(*q) for q in ((-1150, -1370), (-1165, -1335), (-1135, -1285), (-1085, -1272), (-1030, -1268), (-1010, -1290))]] + [[(140, 1180), (196, 1200)], [(330, 1252), (388, 1254)], [(495, 112), (495, 28)], [(106, 520), (12, 520)], [(652, 520), (772, 520)], [(430, 1024), (420, 1032), (420, 1084)]]: segs += [(W(a), W(b_)) for a, b_ in zip(p, p[1:])]
@@ -585,6 +586,38 @@ def build(root):
     DATA['nodes'], DATA['edges'], joins = graph(segs, wet)
     for d_, a, b_ in joins: print('  road join %.0f studs%s' % (d_ % 1e5, ' CROSSES WATER' if d_ >= 1e5 else ''), [round(v) for v in a + b_])
     print('houses', count, 'outside', k, 'trees', n, 'ores', len(DATA['ores']), 'parts', STATS['parts'])
+def meadow(F):
+    """รอบบ้านสีทา: หินทองแดง 4 ก้อนสำหรับดาบเล่มแรก และจุดในทุ่งที่ม้าตัวแรกวิ่งไปพัก (DATA['stray'] = x, z, จุดข้างเคียงที่วิ่งไปถึงโดยไม่ชนอะไร)"""
+    from scipy.ndimage import binary_dilation, distance_transform_edt
+    cx, cz = sita.C; R_, S_ = 400, 4; n = 2*R_//S_; full = np.zeros((n, n), bool); ix = lambda v, o: int(np.clip((v - o + R_)/S_, 0, n - 1))
+    for p in GR.LOG:                    # ทุกชิ้นที่วางในแมพและสูงเกินเข่า
+        if abs(p[0] - cx) < R_ and abs(p[2] - cz) < R_ and max(p[3], p[5]) < 60 and p[4] + p[1] > 1.2: full[ix(p[2]-p[5], cz):ix(p[2]+p[5], cz)+1, ix(p[0]-p[3], cx):ix(p[0]+p[3], cx)+1] = True
+    X, Z = np.meshgrid(cx - R_ + (np.arange(n) + .5)*S_, cz - R_ + (np.arange(n) + .5)*S_); h = np.vectorize(lambda a, b: float(ground(a, b)))(X, Z); wet = np.vectorize(is_water)(X, Z)
+    lx, lz = sita.local(X, Z); road = np.zeros_like(full); jj, ii = (np.clip(v.astype(int), 0, m - 1) for v, m in zip(cell(X, Z)[::-1], (NZ, NX))); road = PATHM[jj, ii]
+    steep = np.hypot(*np.gradient(h, S_)) > .35; home = (np.abs(lx) < sita.SIDE + 8) & (lz < sita.BACK + 10) & (lz > sita.BANK - 10)
+    stop = binary_dilation(wet, iterations=3) | steep | home | full; d = distance_transform_edt(~stop)*S_; gx, gz = sita.world(sita.GATE[0], sita.BACK + 16)
+    def clear(a, b, w):
+        k = max(2, int(math.dist(a, b)/3)); return all(d[ix(a[1] + (b[1]-a[1])*i/k, cz), ix(a[0] + (b[0]-a[0])*i/k, cx)] >= w for i in range(k + 1))
+    # หินทองแดง: กลุ่มเดียวใกล้ประตู ไม่ทับถนน
+    dr = distance_transform_edt(~(stop | road))*S_; g = np.hypot(X - gx, Z - gz); ok = (dr >= 17) & (g > 45) & (g < 260); assert ok.any(), 'ไม่มีที่วางหินทองแดง'
+    j, i = min(zip(*np.nonzero(ok)), key=lambda q: g[q]); q = (float(X[j, i]), float(Z[j, i])); st = caves.R.getstate(); DATA['vein'] = [round(v, 1) for v in q]
+    for a, r_ in ((20, 9.5), (110, 8), (200, 10), (290, 8.5)):
+        x, z = q[0] + r_*math.cos(math.radians(a)), q[1] + r_*math.sin(math.radians(a)); y = float(ground(x, z)); caves.ore(F['Ores'], len(DATA['ores']), 'copper', x, y, z); DATA['ores'].append(('copper', round(x, 1), round(z, 1), round(y, 1)))
+    caves.R.setstate(st); d[np.hypot(X - q[0], Z - q[1]) < 22] = 0
+    # จุดของม้า: โล่งรัศมี 14 ห่างกันพอวิ่ง และต่อถึงกันหมด
+    C_ = sorted(((float(d[j, i]), float(X[j, i]), float(Z[j, i])) for j, i in zip(*np.nonzero((d >= 14) & (np.hypot(X - cx, Z - cz) > 150) & (np.hypot(X - gx, Z - gz) > 70) & (np.hypot(X - gx, Z - gz) < 270)))), reverse=True); P_ = []
+    for _, x, z in C_:
+        if all(math.dist((x, z), p) > 58 for p in P_): P_.append((x, z))
+    L_ = [[b for b in range(len(P_)) if b != a and 50 < math.dist(P_[a], P_[b]) < 150 and clear(P_[a], P_[b], 5)] for a in range(len(P_))]
+    seen = {}; big = []
+    for a in range(len(P_)):
+        if a in seen: continue
+        q_, g_ = [a], []; seen[a] = 1
+        while q_: v = q_.pop(); g_.append(v); [(seen.setdefault(b, 1), q_.append(b)) for b in L_[v] if b not in seen]
+        if len(g_) > len(big): big = g_
+    big = [a for a in big if len(L_[a]) >= 2]; no = {a: k + 1 for k, a in enumerate(big)}; DATA['stray'] = [(round(P_[a][0], 1), round(P_[a][1], 1), [no[b] for b in L_[a] if b in no]) for a in big]
+    print('  copper by the village', DATA['vein'], 'horse spots', len(DATA['stray'])); assert len(DATA['stray']) >= 5
+    np.savez(os.path.join(os.environ['MEADOW']), X=X, Z=Z, h=h, stop=stop, full=full, wet=wet, road=road, home=home) if os.environ.get('MEADOW') else None
 def water_rects(step=5):
     """Greedy rectangles of water for the minimap."""
     m = np.zeros((NZ//step, NX//step), bool)

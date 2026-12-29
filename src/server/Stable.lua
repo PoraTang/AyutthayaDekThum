@@ -12,14 +12,17 @@ local function data(plr)
 	if P.free(plr) then trial[plr] = trial[plr] or { horses = {} }; return trial[plr] end
 	return P.get(plr)
 end
+-- ผู้เล่นใหม่ยังไม่มีม้าบ้านจนกว่าจะจับม้าที่โจรทิ้งไว้ได้ (งานของลุงเส็ง)
+function S.locked(plr) local d = P.get(plr); return d ~= nil and P.foal(d) end
 function S.has(plr, id)
 	local h, d = G.horseById[id], data(plr)
 	if not (h and d) then return false end
-	return h.price == 0 or d.horses[id] == true or (P.tester(plr) and not P.free(plr))
+	if id == "Horse" then return not S.locked(plr) end
+	return d.horses[id] == true or (P.tester(plr) and not P.free(plr))
 end
 function S.current(plr)
 	local d = data(plr); local id = d and d.horse
-	return id and S.has(plr, id) and id or "Horse"
+	return id and S.has(plr, id) and id or S.has(plr, "Horse") and "Horse" or nil
 end
 -- ม้าจากภารกิจ: ครบเงื่อนไขเมื่อไรได้เลย
 local function earn(plr)
@@ -35,7 +38,7 @@ function P.horseState(plr)
 	earn(plr)
 	local own = {}
 	for _, h in ipairs(G.horses) do if S.has(plr, h.id) then own[h.id] = true end end
-	return { own = own, pick = S.current(plr) }
+	return { own = own, pick = S.current(plr) or "Horse" }
 end
 local function near(plr)
 	for id in pairs(G.stableNpc) do if Q.near(plr, id, 30) then return true end end
@@ -48,6 +51,7 @@ function S.buy(plr, id)
 	if not (h and d) or not near(plr) then return false end
 	local function no(t) P.notify(plr, t, "bad"); return false end
 	if S.has(plr, id) then return no("มี" .. h.name .. "อยู่แล้ว") end
+	if id == "Horse" then return no("ม้าบ้านได้จาก" .. h.note) end
 	if not h.price then return no(h.name .. "ไม่ได้ขาย: " .. h.note) end
 	if not P.free(plr) then
 		if h.level and d.level < h.level then return no("ต้องเลเวล " .. h.level .. " ขึ้นไป") end
@@ -82,7 +86,8 @@ end
 -- ม้าที่ผูกไว้ในแมพ: ม้าบ้านขี่ได้ทุกคน ม้าอื่นต้องเป็นเจ้าของ (คนทดสอบขี่ได้หมด)
 function M.allow(plr, kind)
 	local h = G.horseById[kind]
-	if not h or S.has(plr, kind) or P.tester(plr) then return true end
+	if not h or S.has(plr, kind) or kind ~= "Horse" and P.tester(plr) then return true end
+	if kind == "Horse" then P.notify(plr, "ม้าตัวนี้มีเจ้าของแล้ว ม้าตัวแรกได้จาก" .. h.note, "bad"); return false end
 	P.notify(plr, "ยังไม่มี" .. h.name .. " " .. (h.price and "ซื้อได้ที่โรงม้านายม้า" or "ได้จาก" .. h.note), "bad")
 	return false
 end

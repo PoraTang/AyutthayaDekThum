@@ -119,6 +119,9 @@ function Q.target(q, active, items, from, night, empty)
 	elseif q.kind == "lead" then -- ตำแหน่งช้างที่หลงมาจากเซิร์ฟเวอร์ (LeadSpot) ถ้าขี่อยู่ให้พากลับคอก
 		local me = game:GetService("Players").LocalPlayer; local s = me and me:GetAttribute("LeadSpot")
 		t = s and { pos = s, text = "ตามหาช้างที่หลงป่า" } or { pos = Vector3.new(Map.herd[1], 0, Map.herd[2]), text = "ขี่ช้างกลับคอก" }
+	elseif q.kind == "tame" then -- ม้าอยู่ตรงไหนเซิร์ฟเวอร์เป็นคนบอก (HorseSpot)
+		local me = game:GetService("Players").LocalPlayer; local s = me and me:GetAttribute("HorseSpot")
+		t = { pos = s or Vector3.new(Map.sita.out[1], 0, Map.sita.out[2]), text = "ตามรอยกีบไปหาม้า" }
 	elseif q.kind == "haul" then
 		local me = game:GetService("Players").LocalPlayer
 		if me and me:GetAttribute("Loaded") then t = { pos = Vector3.new(Map.spawn[1], 0, Map.spawn[2]), text = "ขับเกวียนไปตลาดกลางเมือง" }
