@@ -1,0 +1,3 @@
+// node sheets_shoot.js <โฟลเดอร์ html> <โฟลเดอร์ปลายทาง>
+const {chromium}=require('playwright'),path=require('path'),fs=require('fs'); const [,,d,out]=process.argv.map((a,i)=>i>1?path.resolve(a):a);
+(async()=>{const b=await chromium.launch(); await Promise.all(fs.readdirSync(d).filter(f=>f.endsWith('.html')).map(async f=>{const p=await b.newPage({viewport:{width:1400,height:900},deviceScaleFactor:f.startsWith('80')?1.5:2}); await p.goto('file://'+path.join(d,f)); await p.evaluate(()=>document.fonts.ready); const w=await p.evaluate(()=>document.documentElement.scrollWidth); w>1400&&console.log('ล้นขอบ',f,w); await p.screenshot({path:path.join(out,f.replace('.html','.png')),fullPage:true})})); await b.close()})();
