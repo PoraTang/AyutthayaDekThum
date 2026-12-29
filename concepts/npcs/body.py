@@ -119,8 +119,9 @@ def tattoo(m, c=0x3A4A55): m.bc(0, 3.4, -.565, .5, .5, .03, c, (0, 0, 45)); m.bc
 @contextmanager
 def hold(m, h, pitch=0, roll=0, yaw=0, k=1.):
     with m.at(*h, yaw, k, pitch, roll): yield m
-def sword(m, L=2.8, c=GOLD, g=DARK, curve=.35, b=STEEL, w=.26): m.cy(0, -.6, 0, .24, .95, g); m.cy(0, -.7, 0, .32, .14, c); m.cy(0, .32, 0, .5, .1, c); P = [(0, .4+L*t, -curve*t*t*1.4) for t in (0, .3, .6, .85, 1)]; [limb(m, p, q, .09, (w, w*1.05, w*1.15, w*.7)[i], b, over=.04) for i, (p, q) in enumerate(zip(P, P[1:]))]
-def katana(m): sword(m, 3.2, GOLD, 0x2D3550, -.45, 0xDDE3E8, .2)
+# ใบดาบงอไปทางสันดาบ (+z เข้าหาตัว) ด้านโค้งนูนคือคม หันออกหาศัตรู เหมือนดาบของผู้เล่นใน tools/weapons.py
+def sword(m, L=2.8, c=GOLD, g=DARK, curve=.35, b=STEEL, w=.26): m.cy(0, -.6, 0, .24, .95, g); m.cy(0, -.7, 0, .32, .14, c); m.cy(0, .32, 0, .5, .1, c); P = [(0, .4+L*t, curve*t*t*1.4) for t in (0, .3, .6, .85, 1)]; [limb(m, p, q, .09, (w, w*1.05, w*1.15, w*.7)[i], b, over=.04) for i, (p, q) in enumerate(zip(P, P[1:]))]
+def katana(m): sword(m, 3.2, GOLD, 0x2D3550, .45, 0xDDE3E8, .2)
 def spear(m, up=3.6, dn=2.4, c=WOOD, tip=STEEL, tas=RED): m.cy(0, -dn, 0, .2, up+dn, c); m.cy(0, up-.1, 0, .32, .24, GOLD); m.b(0, up+.1, 0, .14, .8, .42, tip); m.b(0, up+.75, 0, .12, .5, .24, tip); [m.b(x, up-.6, z, .1, .5, .1, tas) for x, z in ((.12, 0), (-.12, 0), (0, .12), (0, -.12))] if tas is not None else None
 def glaive(m, up=2.8, dn=2.4, c=0x7A2620): m.cy(0, -dn, 0, .22, up+dn, c); m.cy(0, up-.1, 0, .4, .2, GOLD); P = [(0, up+t*1.8, -.5*t*t) for t in (0, .35, .7, 1)]; [limb(m, p, q, .1, (.4, .52, .34)[i], STEEL, over=.05) for i, (p, q) in enumerate(zip(P, P[1:]))]; m.b(0, up+.5, .3, .1, .3, .24, STEEL)
 def axe(m, L=1.9, c=WOOD): m.cy(0, -.5, 0, .2, L+.5, c); m.b(0, L-.5, -.35, .14, .46, .6, IRON); m.b(0, L-.68, -.72, .1, .84, .3, STEEL); m.b(0, L-.4, .2, .16, .28, .3, IRON)
