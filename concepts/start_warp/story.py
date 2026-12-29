@@ -22,8 +22,9 @@ def act(m, x, y, z, yaw=0, k=1., c=0x7E1F1A, top=None, band=None, lh=None, rh=No
                 m.two(1.2, 2.05, 0, 1.05, .34, 1.4, STL, f=1.1); m.two(1.32, 1.8, 0, .95, .3, 1.3, BRS); m.two(1.4, 1.55, 0, .85, .3, 1.2, STL); m.two(.62, -.6, -.1, .8, 1.05, 1.25, STL); m.two(.62, -.7, -.1, .86, .16, 1.3, BRS)
             for q, h in ((-1, lh), (1, rh)): e = (q*1.25, h[1]*.45+1, h[2]*.45); m.bar((q*1.1, 2.1, 0), e, .62, .66, top if top is not None else SKN, .97, .3); m.bar(e, h, .55, .58, SKN, 1, .25); armor and m.bar(tuple(V(*e)*.75+V(*h)*.25), tuple(V(*e)*.2+V(*h)*.8), .74, .76, STL)
             with m.at(0, 2.45, 0, turn, 1, nod):
-                m.b(0, -.15, 0, .6, .4, .6, SKN, f=.9); m.b(0, .1, 0, 1.2, 1.2, 1.15, SKN); m.b(0, 1.1, .08, 1.3, .45, 1.25, hair); m.b(0, .55, .5, 1.3, .7, .3, hair); m.two(.27, .68, -.58, .2, .2, .06, 0x15100D); m.two(.3, .95, -.6, .36, .1, .08, HAIR, (0, 0, -14 if mouth == 'soft' else 12))
-                m.b(0, .33, -.6, .42 if mouth == 'grit' else .3, .1 if mouth == 'grit' else .24, .06, 0x6A2A22 if mouth != 'grit' else 0xF1EBDC)
+                m.b(0, -.15, 0, .6, .4, .6, SKN, f=.9); m.b(0, .1, 0, 1.2, 1.2, 1.15, SKN); m.b(0, 1.1, .08, 1.3, .45, 1.25, hair); m.b(0, .55, .5, 1.3, .7, .3, hair); m.two(.27, .68, -.58, .2, .2, .06, 0x15100D); m.two(.3, .95, -.6, .36, .1, .08, HAIR, (0, 0, {'soft': -14, 'smile': 0}.get(mouth, 12)))
+                if mouth == 'smile': m.b(0, .3, -.6, .36, .1, .06, 0x8A3A2E); m.two(.2, .36, -.6, .1, .12, .06, 0x8A3A2E)
+                else: m.b(0, .33, -.6, .42 if mouth == 'grit' else .3, .1 if mouth == 'grit' else .24, .06, 0x6A2A22 if mouth != 'grit' else 0xF1EBDC)
                 if band: m.b(0, .9, 0, 1.32, .26, 1.27, band); m.bar((.2, 1, .65), (.7, .7, 1.9), .3, .1, band); m.bar((-.1, 1, .65), (.1, .5, 1.8), .3, .1, band, .9)
                 if armor: m.b(0, .82, .04, 1.5, .62, 1.46, STL); m.b(0, .84, .02, 1.6, .18, 1.56, BRS); m.b(0, 1.44, .04, 1.15, .32, 1.12, STL, f=1.1); [m.cy(0, 1.74+i*.24, .04, .7-i*.17, .26, (BRS, STB)[i % 2]) for i in range(4)]; m.b(0, .98, -.76, .46, .46, .1, STB, (0, 0, 45)); m.b(0, -.1, .72, 1.4, 1, .14, 0x5B3A26); m.two(.7, 0, .2, .14, .9, .8, 0x5B3A26)
                 if hat: m.cy(0, 1.2, 0, 2.1, .3, hat); m.cy(0, 1.45, 0, 1.4, .5, hat); m.cy(0, 1.9, 0, .6, .5, hat)
