@@ -1,0 +1,8 @@
+ทดสอบอัปโมเดลจาก Blender 2 ไฟล์: cannon.glb (ปืนใหญ่) และ house.glb (เรือนไทย)
+
+1. เปิด Roblox Studio > New > Baseplate (อย่าทำในไฟล์เกม)
+2. กด Import 3D แล้วเลือก cannon.glb > กด Import รอจนเสร็จ
+3. ทำซ้ำกับ house.glb  (จะเห็น 2 ชิ้น: house_roof กับ house_body ห้ามเปลี่ยนชื่อ)
+   ขนาดใหญ่หรือเล็กไปไม่เป็นไร Claude ปรับให้ทีหลัง
+4. File > Save to File As > ชนิด .rbxlx > ตั้งชื่อ imported.rbxlx วางในโฟลเดอร์นี้
+5. บอก Claude ว่า "อัปแล้ว"

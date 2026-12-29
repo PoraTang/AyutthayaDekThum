@@ -1,0 +1,1658 @@
+--- /d/RobloxGame/Ayut/AyutthayaDekThum/tools/foeart.py	2026-12-28 15:02:58.557968500 +0700
++++ tools/foeart.py	2026-12-28 17:01:37.787061200 +0700
+@@ -1,226 +1,227 @@
+-"""แปลงโมเดลศัตรูและผีจาก concepts/npcs (foes.py, ghosts.py) เป็น src/shared/FoeArt.lua และอาวุธเฉพาะศัตรู
+-รันเมื่อแก้ภาพออกแบบ: python tools/foeart.py"""
+-import os, sys, math, json
+-import numpy as np
+-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'concepts', 'npcs'))
+-import body, foes, ghosts, quest, town, masters
+-from body import V, rgb
+-GLOW = {0x49E8A0, 0x6BFFC8, 0x9FF2D0, 0xFF7A2E, 0xFF7A1E, 0xFFC23A, 0xFFA23C, 0xFF6A1E, 0xFFA82E, 0xFFD24A, 0x9BFF7A, 0xFFC83C, 0xFF3A20}
+-Base = body.M
+-class Rec(Base):
+-    """M ที่จำว่าแต่ละชิ้นเป็นของส่วนไหน"""
+-    def __init__(s): super().__init__(); s.tag = None; s.out = []; s.meta = {}
+-    def p(s, k, c, size, col, r=(0, 0, 0), f=1):
+-        R, t, q = s.F[-1]; Q = R@(r if isinstance(r, np.ndarray) else body.rot(*r))
+-        s.out.append(dict(tag=s.tag, k=k, c=R@V(*c)*q+t, s=np.maximum(V(*size)*q, .03), R=Q, col=rgb(col, f), glow=col in GLOW))
+-    def man(s, *a, **k): pass
+-def tagged(fn, tag):
+-    def g(m, *a, **k):
+-        old = m.tag; m.tag = tag if old is None else old
+-        try: return fn(m, *a, **k)
+-        finally: m.tag = old
+-    return g
+-real = {n: getattr(body, n) for n in ('fig', 'head', 'arms', 'hold', 'limb', 'base')}
+-def euler(R):       # CFrame.Angles(x, y, z)
+-    y = math.asin(max(-1, min(1, R[0, 2]))); return (math.degrees(math.atan2(-R[1, 2], R[2, 2])), math.degrees(y), math.degrees(math.atan2(-R[0, 1], R[0, 0])))
+-def n(v, d=3): t = ('%.*f' % (d, v)).rstrip('0').rstrip('.'); return '0' if t in ('-0', '') else t
+-def row(limb, o, c, s, R):
+-    if o['k'] == 'c': s = (s[1], s[0], s[2]); R = R@body.rot(0, 0, 90)          # ทรงกระบอกของ Roblox วางตามแกน X
+-    e = euler(R); return '{"%s","%s",%s,%s,%s,"%02X%02X%02X"%s}' % (limb, {'b': 'B', 'c': 'C', 'e': 'E', 'w': 'W'}[o['k']], ','.join(n(v) for v in c), ','.join(n(v) for v in s), ','.join(n(v, 1) for v in e), *(int(round(x)) for x in o['col']), ',1' if o['glow'] else '')
+-# ---------------- คน: ชิ้นส่วนเกาะหุ่น R15 (ใช้ทั้งกองโจรและชาวเมือง) ----------------
+-REST = {'Head': (0, 4.6, 0), 'UpperTorso': (0, 3.2, 0), 'LowerTorso': (0, 2.2, 0), 'RightUpperArm': (1.5, 3.41, 0), 'LeftUpperArm': (-1.5, 3.41, 0)}
+-Q_ = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # ของในมือ: ยาวไปทาง +Y ในภาพ -> -Z ในเกม
+-MODS = (foes, quest, town, masters, body)
+-def seg(p, a, b): d = b-a; t = float(np.clip((p-a)@d/(d@d), 0, 1)); return t, np.linalg.norm(p-a-d*t)
+-def person(fn, foe=False, fix=None, side=False, items=True):
+-    from contextlib import contextmanager
+-    M = Rec(); info = dict(hd=1., k=1., arms=[], held={}); rows = []; H = {}
+-    def add(limb, c, s, col, R=np.eye(3), f=1, k='b'): rows.append(row(limb, dict(k=k, col=rgb(col, f), glow=False), V(*c), V(*s), R))
+-    def fig(m, sk=body.SK, bot=('chong', body.RED, body.GOLD), top=None, sl=0, R=(1.7, 1.9, -.2), L=(-1.7, 1.9, -.2), fr=(.58, -.08), fl=(-.58, .1), w=1., shoe=None, boot=None, sc=None, hr=(.4, -.5, .8), hl=(-.4, -.5, .8), belly=0, cuff=None, limbs=True):
+-        info.update(gown=bot[0] in ('sarong', 'robe'), skin=sk, top=top, sl=sl, w=w, boot=boot, shoe=shoe, sc=sc if sc is not None else top); m.tag = 'skip'; H.update(real['fig'](m, sk, bot, top, sl, R, L, fr, fl, w, shoe, boot, sc, hr, hl, belly, cuff)); m.tag = None
+-        k, c, c2 = (*bot, None, None)[:3]; h2 = c if c2 is None else c2; hf = 1 if c2 is not None else .85
+-        def leg(part, a, b, x, z, col, f=1): top_, ln = (.42, .82) if part == 'Upper' else (.38, .93); [add(q+part+'Leg', (0, top_-ln*(a+b)/2, 0), (x, ln*(b-a), z), col, f=f) for q in ('Left', 'Right')]
+-        if k == 'chong': leg('Upper', -.06, .98, 1.14, 1.16, c, 1.04); leg('Upper', .84, 1.12, 1.2, 1.22, h2, .92)
+-        if k == 'wrap': leg('Upper', -.06, .7, 1.08, 1.1, c); leg('Upper', .58, .72, 1.11, 1.13, h2, .9)
+-        if k in ('long', 'short'): leg('Upper', -.06, 1.06, 1.07, 1.08, c)
+-        if k == 'long': leg('Lower', -.08, 1.0, 1.06, 1.07, c, .97)
+-        if k in ('sarong', 'robe'):
+-            for i in range(4): hh = .43 if k == 'sarong' else .51; add('LowerTorso', (0, .42-.3*(k == 'robe')+i*(.42 if k == 'sarong' else .5)+hh/2-2.2, 0), (2.12+.02*i, hh, 1.24+.02*i), c, f=1+.03*(i % 2))
+-            y = .42 if k == 'sarong' else .12; add('LowerTorso', (0, y+.1-2.2, 0), (2.16, .22, 1.3), h2, f=hf); add('LowerTorso', (.3, y+.85-2.2, -.66), (.5, 1.7, .06), c, f=.86); c2 is not None and add('LowerTorso', (.3, y+.85-2.2, -.7), (.12, 1.7, .04), c2)
+-        if k == 'chong': add('LowerTorso', (0, 1.75-2.2, .58), (.5, .9, .2), c, f=.88); add('LowerTorso', (0, 1.57-2.2, -.6), (.42, .95, .12), c, f=.86)
+-        info['pel'] = rgb(c, 1.02); add('LowerTorso', (0, 2.05-2.2, 0), (2.09, .55, 1.15), c, f=1.02)
+-        if boot is not None: leg('Lower', .2, 1.02, 1.08, 1.08, boot); leg('Lower', .16, .34, 1.16, 1.16, boot, 1.2)
+-        if cuff is not None: leg('Lower', .78, .95, 1.1, 1.1, cuff)
+-        ft = boot if boot is not None else shoe
+-        if ft is not None: [add(q+'LowerLeg', (0, -.72, -.1), (1.08, .36, 1.3), ft) for q in ('Left', 'Right')]
+-        if belly: add('UpperTorso', (0, -.45+belly*.0, -.38), (1.9, 1.7, belly), top if top is not None else sk, k='e'); 
+-        if top is None: [add('UpperTorso', (q*.47, -.08+.275-.0, -.49), (.74, .55, .1), sk, f=1.05) for q in (-1, 1)]; add('UpperTorso', (0, -.5, -.5), (.7, .7, .06), sk, f=.94)
+-        if sl == 1: [add(q+'UpperArm', (0, -.34, 0), (1.12, .2, 1.13), info['sc'], f=.82) for q in ('Left', 'Right')]
+-        if sl == 2: [add(q+'LowerArm', (0, -.4, 0), (1.12, .2, 1.13), info['sc'], f=.82) for q in ('Left', 'Right')]
+-        return H
+-    def head(m, sk, hair='crew', hc=body.BLK, beard=None, bc=None, face='calm', hat=None, hd=1., wrap=None, y=4., eye=0x15100E, z=0, tilt=0, yaw=0):
+-        info['hd'] = hd; info.setdefault('skin', sk); old, m.tag, F = m.tag, 'Head', m.F; m.F = [(np.eye(3), V(0, 0, 0), 1)]; real['head'](m, sk, hair, hc, beard, bc, face, hat, 1., wrap, 4., eye)
+-        if hair in ('crew', 'bun', 'long', 'wavy', 'tail', 'knot', 'wrap'): m.cy(0, 4.3, .07, 1.36, .62, hc)      # ผมด้านหลังโค้งตามหัว
+-        m.F, m.tag = F, old
+-    def arms(m, H, c, k=(.35, .85), which='RL', d=.94, f=1): info['arms'].append((c, k, which, d, f))
+-    @contextmanager
+-    def hold(m, h, *a, **k):
+-        q = 'R' if np.linalg.norm(V(*h)-V(*H['R'])) < .02 else 'L'
+-        with real['hold'](m, h, *a, **k):
+-            old, m.tag = m.tag, 'skip' if foe else 'Held'+q; R, t, z = m.F[-1]; info['held'][q] = (R, t, z); yield m
+-        m.tag = old
+-    def limb(m, *a, **k): i = len(m.out); real['limb'](m, *a, **k); [o.update(limb=1) for o in m.out[i:]]
+-    keep = [(mod, nm, getattr(mod, nm)) for mod in MODS for nm in ('M', 'fig', 'head', 'arms', 'hold', 'base', 'limb', 'basket', 'gun', 'shield') if hasattr(mod, nm)]
+-    for mod in MODS: mod.M = lambda: M; mod.fig, mod.head, mod.arms, mod.hold = fig, head, arms, hold; mod.base = tagged(real['base'], 'skip')
+-    for mod in (foes, quest, town): mod.limb = limb; mod.basket = tagged(BASKET, 'Side'); mod.gun = tagged(GUN, 'CarryR'); mod.shield = tagged(SHIELD, 'CarryL')
+-    foes.wp = lambda *a, **k: None; foes.wisp = lambda m: None; foes.mask = tagged(MASK, 'Head')
+-    def kid(f, k=.74): info['k'] = k; f(M); return M
+-    town.kid = kid
+-    try: fn()
+-    finally:
+-        for mod_, n_, v_ in keep: setattr(mod_, n_, v_)
+-    w = info.get('w', 1.); info['w'] = w
+-    cape = any(o['s'][1] > 1.9 and o['s'][0] > 1 and o['c'][2] > .5 and o['tag'] != 'skip' for o in M.out)
+-    def arm(q): sx = 1 if q == 'R' else -1; el, hn = H['e'+q]; return V(sx*(w+.42), 3.55, 0), V(*el), V(*hn)
+-    for o in M.out:
+-        c, s, R, t = o['c'], o['s'], o['R'], o['tag']; x = abs(c[0])
+-        if fix: t = fix(o, t) or t; c, s = o['c'], o['s']; x = abs(c[0])
+-        if t == 'skip' or max(s) < .035: continue
+-        if cape and c[2] > .5 and c[1] < 2.6 and s[0] < .7 and s[1] < 1.3 and t is None: continue
+-        if t and t[:4] == 'Held':
+-            if items: Rh, th, zh = info['held'][t[4]]; rows.append(row(t, o, Q_@(Rh.T@(c-th)/zh), s/zh, Q_@Rh.T@R))
+-            continue
+-        if t is None and foe:
+-            if fn is foes.e16 and c[0] < -1.2 and c[2] < -.6: t = 'Flame'
+-            if fn is foes.e15 and (c[2] < -1 or s[1] > 1.9 and s[0] < .2): continue
+-            if fn is foes.e5 and c[2] < -1.2 and c[0] < -.5 or fn is foes.e14 and c[2] < -1.2 and c[0] < -.5: t = 'CarryL'
+-        if t == 'Flame': rows.append(row('LeftHand', o, c-V(-1.9, 2.1, -1.05), s, R)); continue
+-        if t is None and H and not foe:
+-            best = None
+-            for q in 'RL':
+-                A, E, N = arm(q); hand = V(*H[q])
+-                if o.get('limb'):
+-                    for part, a, b, top_, ln in (('UpperArm', A, E, .4, .8), ('LowerArm', E, N, .3, .85)):
+-                        tt, d = seg(c, a, b)
+-                        if d < .3 and min(s[0], s[2]) > .6: best = (q, part, a, b, top_, ln, tt)
+-                if best: break
+-                if np.linalg.norm(c-hand) < .3 and min(s) > .05 and max(s) < .95: t = ('Right' if q == 'R' else 'Left')+'Hand'; rows.append(row(t, o, (0, 0, 0) if s[1] > .3 else (0, c[1]-hand[1], 0), s*1.15, np.eye(3))); break
+-            if best:
+-                q, part, a, b, top_, ln, tt = best; rows.append(row(('Right' if q == 'R' else 'Left')+part, o, (0, top_-ln*tt, 0), (s[0]*1.12, s[1], s[2]*1.12), np.eye(3))); continue
+-            if t: continue
+-            near = min('RL', key=lambda q: np.linalg.norm(c-V(*H[q])))
+-            if c[1] > 3.3 and c[2] > -.7 and x/w > 1.12: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
+-            elif c[1] < 1.75 and (x > 1.45 or c[1] < .9 and x > 1.2 or c[2] < -1.15): t = 'Side'
+-            elif (x > 1.12*w+.1 or c[2] < -.95) and np.linalg.norm(c-V(*H[near])) < 2.4 and c[1] < 6.2: t = 'Carry'+near if abs(H[near][0]) > 1.15 else 'UpperTorso'
+-        if t == 'Side':
+-            if side: rows.append(row('Side', o, c, s, R))
+-            continue
+-        if t in ('CarryR', 'CarryL'):
+-            if not items: continue
+-            b = V(*((-1.35, 2.6, -1.5) if fn is foes.e5 else (-1.45, 2.6, -1.45))) if foe else V(*H[t[5]]); rows.append(row(t, o, c-b, s, R)); continue
+-        if t is None:
+-            if x/w > 1.12 and c[1] > 3.3: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
+-            elif c[1] > 4.2: t = 'Head'
+-            elif c[1] < 2.5 and s[1] < 2 or c[1] < 1.4: t = 'LowerTorso'
+-            else: t = 'UpperTorso'
+-        c = c-V(*REST[t])
+-        if t != 'Head':
+-            if 'Arm' in t: c[0] -= np.sign(REST[t][0])*(w-1)
+-            else: c[0] /= w; s = V(*[s[i]*np.linalg.norm(R[:, i]*V(1/w, 1, 1)) for i in range(3)])
+-        rows.append(row(t, o, c, s, R))
+-    for c, k, which, d, f in info['arms']:
+-        for q in which: add(('Right' if q == 'R' else 'Left')+'LowerArm', (0, .5-(k[0]+k[1])/2, 0), (d/.8, k[1]-k[0], (d+.04)/.82), c, f=f)
+-    # ท่ายืนตามภาพ: มือเทียบกับกลางอก, ทิศของในมือ (หัน, เงย, เอียง)
+-    pose = []
+-    for q in 'RL':
+-        if q not in H or foe: continue
+-        p = V(*H[q])-V(0, 3.2, 0); e = ''
+-        if items and q in info['held']: Rw = info['held'][q][0]@Q_.T; e = ', aim = { %s }' % ', '.join(n(math.degrees(v), 1) for v in (math.atan2(Rw[0, 2], Rw[2, 2]), math.asin(max(-1, min(1, -Rw[1, 2]))), math.atan2(Rw[1, 0], Rw[1, 1])))
+-        pose.append('%s = { at = { %s }%s }' % (q, ', '.join(n(v) for v in p), e))
+-    h = lambda c: '"%06X"' % c if c is not None else 'nil'
+-    return ('{ gown = true, ' if info.get('gown') else '{ ')+'pel = %s, skin = %s, top = %s, sc = %s, sl = %d, w = %s, h = %s, hd = %s, shoe = %s, %sp = {\n%s } }' % ('"%s"' % ('%02X%02X%02X' % tuple(int(round(v)) for v in info['pel']) if not isinstance(info['pel'], str) else info['pel']) if 'pel' in info else 'nil', h(info['skin']), h(info.get('top')), h(info.get('sc')), info.get('sl', 0), n(w*info['k']), n(info['k']), n(info['hd']*info['k']), h(info.get('boot') if info.get('boot') is not None else info.get('shoe')), 'pose = { %s }, ' % ', '.join(pose) if pose else '', ',\n'.join(rows))
+-MASK, BASKET, GUN, SHIELD = foes.mask, body.basket, body.gun, body.shield
+-# ---------------- ผี: แบ่งเป็นกระดูกไม่กี่ชิ้น ขยับเองใน Ghosts.client.lua ----------------
+-def ghost(fn, kind, scale):
+-    M = Rec(); st = [0]
+-    def head(m, *a, **k): old, m.tag = m.tag, 'head'; real['head'](m, *a, **k); m.tag = old
+-    def path(P, W, c, f=(1, .93), rod=False, over=.1):
+-        old = M.tag
+-        if rod and M.tag == 'guts': M.tag = 'g%d' % (st[0] % 8); st[0] += 1
+-        Base.path(M, P, W, c, f, rod, over); M.tag = old
+-    M.path = path
+-    for mod in (ghosts, body): mod.M = lambda: M; mod.head = head; mod.base = lambda *a, **k: None; mod.fig = real['fig']; mod.arms = real['arms']; mod.hold = real['hold']
+-    ghosts.banana = lambda *a, **k: None; ghosts.guts = tagged(GUTS, 'guts')
+-    fn(); rows = []; piv = PIV[kind]
+-    for o in M.out:
+-        c, t = o['c'], o['tag']; x, y, z = c; q = 'R' if x > 0 else 'L'
+-        if kind == 'krasue':
+-            if t is None: t = 'skip' if y < 2 and abs(o['s'][0]-.12) < .001 else 'orbit' if o['glow'] and o['s'][0] < .17 else 'head'
+-        elif kind in ('tani', 'takian'):
+-            if y < .2 and o['s'][1] < .1 and kind == 'tani' and z < -.7: t = 'skip'
+-            elif kind == 'takian' and (np.allclose(o['col']/max(o['col']), rgb(0x5A3E28)/90, atol=.04) or z > .95 or x > .55 and z > .65 or y > 6.2): t = 'skip'
+-            elif kind == 'takian' and o['s'][1] < .07 and abs(o['s'][0]-.2) < .001: t = 'orbit'
+-            elif t is None: t = 'arm'+q if (abs(x) > 1.0 and 1.7 < y < 4.05 and z < .5) or z < -.95 and y > 1.6 else 'body'
+-        elif kind == 'krahang':
+-            if t is None: t = 'arm'+q if abs(x) > 1.2 and y > 3.2 else 'body'
+-        else:
+-            if t is None:
+-                if y > 7.25 and abs(x) < .8: t = 'head'
+-                elif y < 1.0 and o['glow']: t = 'orbit'
+-                elif abs(x) > .93 and y < 6.85: t = 'arm'+q
+-                elif y < 3.95 and .35 < abs(x) < .95 and o['s'][0] < .7: t = 'leg'+q
+-                else: t = 'body'
+-        if t == 'skip': continue
+-        if t == 'guts': t = 'g8'
+-        rows.append(row(t, o, (c-V(*piv.get(t[:1] if t[0] == 'g' else t, (0, 0, 0))))*scale, o['s']*scale, o['R']))
+-    P = ', '.join('%s = { %s }' % (k if len(k) > 1 else 'g', ', '.join(n(v*scale) for v in p)) for k, p in piv.items())
+-    return '{ kind = "%s", scale = %s, pivot = { %s }, p = {\n%s } }' % (kind, n(scale), P, ',\n'.join(rows))
+-GUTS = ghosts.guts
+-HUM = dict(head=(0, 4, 0), armR=(1.34, 3.55, 0), armL=(-1.34, 3.55, 0))
+-PIV = dict(krasue=dict(head=(0, 4.7, 0), g=(0, 4.3, 0)), tani=HUM, takian=HUM, krahang=dict(head=(0, 5.5, 0), armR=(1.5, 5.05, 0), armL=(-1.5, 5.05, 0)), pret=dict(head=(0, 7.4, -.2), armR=(1.0, 6.6, -.05), armL=(-1.0, 6.6, -.05), legR=(.42, 3.9, .1), legL=(-.42, 3.9, .1)))
+-# ---------------- อาวุธเฉพาะศัตรู: ยาวไปทาง +Y ในภาพ -> -Z ในเกม ----------------
+-def weapon(fn):
+-    M = Rec(); fn(M); Q = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float); out = []
+-    for o in M.out:
+-        s, R = o['s'], Q@o['R']; k = o['k']
+-        if k == 'c': s = (s[1], s[0], s[2]); R = R@body.rot(0, 0, 90)
+-        out.append([k, [round(float(v), 4) for v in Q@o['c']], [round(float(v), 4) for v in s], [round(float(v), 5) for v in R.reshape(9)], '%02X%02X%02X' % tuple(int(round(x)) for x in o['col']), o['glow']])
+-    return out
+-def axe(m):
+-    m.cy(0, -2.6, 0, .26, 5.6, 0x4A2E1A); m.b(0, 2.2, -.5, .16, .9, 1.0, body.IRON); m.b(0, 1.9, -1.05, .12, 1.6, .36, body.STEEL); m.b(0, 2.3, .5, .16, .5, .6, body.IRON); m.cy(0, 3.0, 0, .34, .3, 0xC98A3A)
+-def trident(m):
+-    m.cy(0, -2.6, 0, .24, 5.4, foes.NG); m.cy(0, 2.7, 0, .4, .24, body.GOLD); m.b(0, 2.9, 0, .16, 1.5, .34, foes.GR, f=1.15); [m.path([(q*.1, 2.9, 0), (q*.6, 3.1, 0), (q*.55, 4.0, 0)], (.2, .16), foes.GR, (1.15, 1.05)) for q in (-1, 1)]
+-def arrow(m): m.cy(0, -.2, 0, .1, 2.4, foes.GR); m.b(0, 2.2, 0, .2, .4, .2, foes.EY); [m.bc(x, -.05, z, .22, .5, .04 if x else .22, foes.EY) for x, z in ((.0, .0),)]
+-def torch(m): body.torch(m)
+-if __name__ == '__main__':
+-    out = ['-- สร้างจาก tools/foeart.py (อย่าแก้ตรงนี้): หน้าตาศัตรู e1-e16 และผี x1-x8 ตามภาพที่เลือกไว้ใน concepts/npcs', '-- ชิ้น = { ส่วนที่เกาะ, ทรง, x, y, z, กว้าง, สูง, ลึก, หมุน x y z, สี, 1 = เรืองแสง }', 'local A = {}']; cnt = {}
+-    for i in range(1, 17): t = person(getattr(foes, 'e%d' % i), foe=True); cnt['e%d' % i] = t.count('\n'); out.append('A.e%d = %s' % (i, t))
+-    for i, (k, s) in enumerate((('krasue', 1), ('krasue', 1), ('krahang', 1), ('tani', 1), ('tani', 1.12), ('takian', 1.06), ('pret', 1.6), ('pret', 1.75)), 1): t = ghost(getattr(ghosts, 'x%d' % i), k, s); cnt['x%d' % i] = t.count('\n'); out.append('A.x%d = %s' % (i, t))
+-    out.append('A.torch = {\n%s }' % ',\n'.join(row('LeftHand', o, o['c'], o['s'], o['R']) for o in (lambda m: (body.torch(m), m.out)[1])(Rec())))
+-    open(os.path.join(ROOT, 'src', 'shared', 'FoeArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(out+['return A', '']))
+-    # ---- ชาวเมือง: รหัส = (แบบ, ค่าเพิ่ม) ----
+-    def drop(test): return lambda o, t: 'skip' if t != 'Head' and test(o) else None
+-    def coat3(o, t):    # ครุยกว้างขึ้น ต้นขาจะได้ไม่ทะลุ
+-        if t is None and 1.2 < o['s'][2] < 1.32 and o['c'][1] < 1.75: o['s'] = V(o['s'][0]*1.03, o['s'][1], o['s'][2]+.26); o['c'] = V(o['c'][0], o['c'][1], .13)
+-        elif t is None and o['s'][0] > 1.9 and abs(o['s'][2]-.3) < .02 and o['c'][2] > .4: o['c'] = V(o['c'][0], o['c'][1], .72)
+-    P = dict(market=(quest.q1, {}), smith=(quest.q2, dict(fix=lambda o, t: 'skip' if t == 'HeldL' else None)), palace=(quest.q3, dict(fix=coat3)), fort=(quest.q5, dict(side=True)),
+-        japan=(quest.q6, dict(fix=lambda o, t: 'LowerTorso' if t is None and o.get('limb') and o['c'][2] > .1 and o['c'][1] < 2.6 else None)), dutch=(quest.q7, dict(side=True)), portugal=(quest.q8, dict(side=True)), priest=(quest.q9, dict(side=True, fix=lambda o, t: 'Side' if t is None and abs(o['c'][0]-1.75) < .3 and abs(o['c'][2]-.2) < .3 and (o['s'][0] < .5 or o['c'][1] > 5) else None)), lopburi=(quest.q10, dict(side=True)),
+-        bang=(quest.q11, dict(fix=drop(lambda o: o['c'][2] < -.95 or max(o['s']) > 3))), mahout=(quest.q12, dict(side=True, fix=lambda o, t: 'LowerTorso' if t is None and o['c'][2] > -.6 and .9 < o['c'][0] < 1.6 and o['c'][1] < 2.2 else None)), north=(quest.q13, dict(side=True)), shaman=(quest.q14, dict(side=True)), stable=(quest.q15, dict(side=True)))
+-    def carry(o, t): return 'UpperTorso' if t == 'Side' or t is None and (o.get('limb') and o['s'][0] < .3 or abs(o['c'][2]) > 1.3) else None
+-    for i in range(1, 17): P['t%d' % i] = (getattr(town, 't%d' % i), {})
+-    P['t6'] = (town.t6, dict(fix=drop(lambda o: o['c'][2] > .9))); P['t5'] = (town.t5, dict(fix=drop(lambda o: o['c'][0] > 1.2 and o['c'][1] < 2.1)))
+-    P['t1'] = (town.t1, dict(fix=carry)); P['t11'] = (town.t11, dict(fix=drop(lambda o: o['c'][2] < -.95 or o['c'][1] < .3)))
+-    P['c6'] = (town.t6, dict(items=False, fix=drop(lambda o: o['c'][2] > .9 or o['c'][2] < -.95))); P['c3'] = (town.t3, dict(items=False, fix=drop(lambda o: o['c'][2] < -1.2))); P['c5'] = (town.t5, dict(items=False, fix=drop(lambda o: o['c'][2] < -.95 or o['c'][0] > 1.2 and o['c'][1] < 2.1))); P['c12'] = (town.t12, dict(items=False))
+-    P['hermit'] = (masters.m1, {}); P['tigerman'] = (masters.m2, {})      # ครูในพิธีลงยันต์
+-    fo = ['-- สร้างจาก tools/foeart.py (อย่าแก้ตรงนี้): หน้าตาคนให้เควสและชาวเมืองตามภาพใน concepts/npcs', 'local A = {}']
+-    for k, (fn, kw) in P.items(): t = person(fn, **kw); cnt[k] = t.count('\n'); fo.append('A.%s = %s' % (k, t))
+-    def sit(o, t):      # พระนั่ง: เอาเฉพาะหัว ลูกประคำ และตาลปัตร
+-        c = o['c']
+-        if t == 'Head': return
+-        if c[0] > 1.6 and abs(c[2]-.5) < .2: return 'Side'
+-        if o['k'] == 'e' and c[1] > 1.5 or c[2] < -.35 and abs(c[0]) < .05 and 1.6 < c[1] < 2.3 and max(o['s']) < .4: o['c'] = V(c[0], c[1]+.97, c[2]-.33); return 'UpperTorso'
+-        return 'skip'
+-    hh = person(quest.q4, fix=sit, side=True); fo.append('A.monk = %s' % hh)
+-    open(os.path.join(ROOT, 'src', 'shared', 'FolkArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(fo+['return A', ''])); print('folk', sum(map(len, fo)))
+-    W = dict(foe_axe=dict(Main=weapon(axe)), foe_trident=dict(Main=weapon(trident)), foe_jade_spear=dict(Main=weapon(lambda m: body.spear(m, 3.4, 2.6, foes.NG, foes.GR, body.GOLD))), foe_jade_sword=dict(Main=weapon(lambda m: body.sword(m, 2.8, body.GOLD, foes.NG, .35, 0x9FF2D0))), foe_bow=dict(Main=weapon(arrow), Off=weapon(lambda m: body.bow(m, foes.NG))))
+-    json.dump(W, open(os.path.join(ROOT, 'tools', 'foe_weapons.json'), 'w')); print(cnt, {k: sum(map(len, v.values())) for k, v in W.items()}, sum(map(len, out)))
++"""แปลงโมเดลศัตรูและผีจาก concepts/npcs (foes.py, ghosts.py) เป็น src/shared/FoeArt.lua และอาวุธเฉพาะศัตรู
++รันเมื่อแก้ภาพออกแบบ: python tools/foeart.py"""
++import os, sys, math, json
++import numpy as np
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'concepts', 'npcs'))
++import body, foes, ghosts, quest, town, masters
++from body import V, rgb
++GLOW = {0x49E8A0, 0x6BFFC8, 0x9FF2D0, 0xFF7A2E, 0xFF7A1E, 0xFFC23A, 0xFFA23C, 0xFF6A1E, 0xFFA82E, 0xFFD24A, 0x9BFF7A, 0xFFC83C, 0xFF3A20, 0xFF2A1A, 0xFFD23A, 0xFF8A1E, 0xD8FF7A, 0xC8FF6A, 0xFF5A2A, 0xE0261C, 0x7FDCFF, 0xE8FBFF, 0x3CFFB0, 0xFFC860}
++Base = body.M
++class Rec(Base):
++    """M ที่จำว่าแต่ละชิ้นเป็นของส่วนไหน"""
++    def __init__(s): super().__init__(); s.tag = None; s.out = []; s.meta = {}
++    def p(s, k, c, size, col, r=(0, 0, 0), f=1):
++        R, t, q = s.F[-1]; Q = R@(r if isinstance(r, np.ndarray) else body.rot(*r))
++        s.out.append(dict(tag=s.tag, k=k, c=R@V(*c)*q+t, s=np.maximum(V(*size)*q, .03), R=Q, col=rgb(col, f), glow=col in GLOW))
++    def man(s, *a, **k): pass
++def tagged(fn, tag):
++    def g(m, *a, **k):
++        old = m.tag; m.tag = tag if old is None else old
++        try: return fn(m, *a, **k)
++        finally: m.tag = old
++    return g
++real = {n: getattr(body, n) for n in ('fig', 'head', 'arms', 'hold', 'limb', 'base')}
++def euler(R):       # CFrame.Angles(x, y, z)
++    y = math.asin(max(-1, min(1, R[0, 2]))); return (math.degrees(math.atan2(-R[1, 2], R[2, 2])), math.degrees(y), math.degrees(math.atan2(-R[0, 1], R[0, 0])))
++def n(v, d=3): t = ('%.*f' % (d, v)).rstrip('0').rstrip('.'); return '0' if t in ('-0', '') else t
++def row(limb, o, c, s, R):
++    if o['k'] == 'c': s = (s[1], s[0], s[2]); R = R@body.rot(0, 0, 90)          # ทรงกระบอกของ Roblox วางตามแกน X
++    e = euler(R); return '{"%s","%s",%s,%s,%s,"%02X%02X%02X"%s}' % (limb, {'b': 'B', 'c': 'C', 'e': 'E', 'w': 'W'}[o['k']], ','.join(n(v) for v in c), ','.join(n(v) for v in s), ','.join(n(v, 1) for v in e), *(int(round(x)) for x in o['col']), ',1' if o['glow'] else '')
++# ---------------- คน: ชิ้นส่วนเกาะหุ่น R15 (ใช้ทั้งกองโจรและชาวเมือง) ----------------
++REST = {'Head': (0, 4.6, 0), 'UpperTorso': (0, 3.2, 0), 'LowerTorso': (0, 2.2, 0), 'RightUpperArm': (1.5, 3.41, 0), 'LeftUpperArm': (-1.5, 3.41, 0)}
++Q_ = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)      # ของในมือ: ยาวไปทาง +Y ในภาพ -> -Z ในเกม
++MODS = (foes, quest, town, masters, body)
++def seg(p, a, b): d = b-a; t = float(np.clip((p-a)@d/(d@d), 0, 1)); return t, np.linalg.norm(p-a-d*t)
++def person(fn, foe=False, fix=None, side=False, items=True):
++    from contextlib import contextmanager
++    M = Rec(); info = dict(hd=1., k=1., arms=[], held={}); rows = []; H = {}
++    def add(limb, c, s, col, R=np.eye(3), f=1, k='b'): rows.append(row(limb, dict(k=k, col=rgb(col, f), glow=False), V(*c), V(*s), R))
++    def fig(m, sk=body.SK, bot=('chong', body.RED, body.GOLD), top=None, sl=0, R=(1.7, 1.9, -.2), L=(-1.7, 1.9, -.2), fr=(.58, -.08), fl=(-.58, .1), w=1., shoe=None, boot=None, sc=None, hr=(.4, -.5, .8), hl=(-.4, -.5, .8), belly=0, cuff=None, limbs=True):
++        info.update(gown=bot[0] in ('sarong', 'robe'), skin=sk, top=top, sl=sl, w=w, boot=boot, shoe=shoe, sc=sc if sc is not None else top); m.tag = 'skip'; H.update(real['fig'](m, sk, bot, top, sl, R, L, fr, fl, w, shoe, boot, sc, hr, hl, belly, cuff)); m.tag = None
++        k, c, c2 = (*bot, None, None)[:3]; h2 = c if c2 is None else c2; hf = 1 if c2 is not None else .85
++        def leg(part, a, b, x, z, col, f=1): top_, ln = (.42, .82) if part == 'Upper' else (.38, .93); [add(q+part+'Leg', (0, top_-ln*(a+b)/2, 0), (x, ln*(b-a), z), col, f=f) for q in ('Left', 'Right')]
++        if k == 'chong': leg('Upper', -.06, .98, 1.14, 1.16, c, 1.04); leg('Upper', .84, 1.12, 1.2, 1.22, h2, .92)
++        if k == 'wrap': leg('Upper', -.06, .7, 1.08, 1.1, c); leg('Upper', .58, .72, 1.11, 1.13, h2, .9)
++        if k in ('long', 'short'): leg('Upper', -.06, 1.06, 1.07, 1.08, c)
++        if k == 'long': leg('Lower', -.08, 1.0, 1.06, 1.07, c, .97)
++        if k in ('sarong', 'robe'):
++            for i in range(4): hh = .43 if k == 'sarong' else .51; add('LowerTorso', (0, .42-.3*(k == 'robe')+i*(.42 if k == 'sarong' else .5)+hh/2-2.2, 0), (2.12+.02*i, hh, 1.24+.02*i), c, f=1+.03*(i % 2))
++            y = .42 if k == 'sarong' else .12; add('LowerTorso', (0, y+.1-2.2, 0), (2.16, .22, 1.3), h2, f=hf); add('LowerTorso', (.3, y+.85-2.2, -.66), (.5, 1.7, .06), c, f=.86); c2 is not None and add('LowerTorso', (.3, y+.85-2.2, -.7), (.12, 1.7, .04), c2)
++        if k == 'chong': add('LowerTorso', (0, 1.75-2.2, .58), (.5, .9, .2), c, f=.88); add('LowerTorso', (0, 1.57-2.2, -.6), (.42, .95, .12), c, f=.86)
++        info['pel'] = rgb(c, 1.02); add('LowerTorso', (0, 2.05-2.2, 0), (2.09, .55, 1.15), c, f=1.02)
++        if boot is not None: leg('Lower', .2, 1.02, 1.08, 1.08, boot); leg('Lower', .16, .34, 1.16, 1.16, boot, 1.2)
++        if cuff is not None: leg('Lower', .78, .95, 1.1, 1.1, cuff)
++        ft = boot if boot is not None else shoe
++        if ft is not None: [add(q+'LowerLeg', (0, -.72, -.1), (1.08, .36, 1.3), ft) for q in ('Left', 'Right')]
++        if belly: add('UpperTorso', (0, -.45+belly*.0, -.38), (1.9, 1.7, belly), top if top is not None else sk, k='e'); 
++        if top is None: [add('UpperTorso', (q*.47, -.08+.275-.0, -.49), (.74, .55, .1), sk, f=1.05) for q in (-1, 1)]; add('UpperTorso', (0, -.5, -.5), (.7, .7, .06), sk, f=.94)
++        if sl == 1: [add(q+'UpperArm', (0, -.34, 0), (1.12, .2, 1.13), info['sc'], f=.82) for q in ('Left', 'Right')]
++        if sl == 2: [add(q+'LowerArm', (0, -.4, 0), (1.12, .2, 1.13), info['sc'], f=.82) for q in ('Left', 'Right')]
++        return H
++    def head(m, sk, hair='crew', hc=body.BLK, beard=None, bc=None, face='calm', hat=None, hd=1., wrap=None, y=4., eye=0x15100E, z=0, tilt=0, yaw=0):
++        info['hd'] = hd; info.setdefault('skin', sk); old, m.tag, F = m.tag, 'Head', m.F; m.F = [(np.eye(3), V(0, 0, 0), 1)]; real['head'](m, sk, hair, hc, beard, bc, face, hat, 1., wrap, 4., eye)
++        if hair in ('crew', 'bun', 'long', 'wavy', 'tail', 'knot', 'wrap'): m.cy(0, 4.3, .07, 1.36, .62, hc)      # ผมด้านหลังโค้งตามหัว
++        m.F, m.tag = F, old
++    def arms(m, H, c, k=(.35, .85), which='RL', d=.94, f=1): info['arms'].append((c, k, which, d, f))
++    @contextmanager
++    def hold(m, h, *a, **k):
++        q = 'R' if np.linalg.norm(V(*h)-V(*H['R'])) < .02 else 'L'
++        with real['hold'](m, h, *a, **k):
++            old, m.tag = m.tag, 'skip' if foe else 'Held'+q; R, t, z = m.F[-1]; info['held'][q] = (R, t, z); yield m
++        m.tag = old
++    def limb(m, *a, **k): i = len(m.out); real['limb'](m, *a, **k); [o.update(limb=1) for o in m.out[i:]]
++    keep = [(mod, nm, getattr(mod, nm)) for mod in MODS for nm in ('M', 'fig', 'head', 'arms', 'hold', 'base', 'limb', 'basket', 'gun', 'shield') if hasattr(mod, nm)]
++    for mod in MODS: mod.M = lambda: M; mod.fig, mod.head, mod.arms, mod.hold = fig, head, arms, hold; mod.base = tagged(real['base'], 'skip')
++    for mod in (foes, quest, town): mod.limb = limb; mod.basket = tagged(BASKET, 'Side'); mod.gun = tagged(GUN, 'CarryR'); mod.shield = tagged(SHIELD, 'CarryL')
++    foes.wp = lambda *a, **k: None; foes.wisp = lambda m: None; foes.mask = tagged(MASK, 'Head')
++    def kid(f, k=.74): info['k'] = k; f(M); return M
++    town.kid = kid
++    try: fn()
++    finally:
++        for mod_, n_, v_ in keep: setattr(mod_, n_, v_)
++    w = info.get('w', 1.); info['w'] = w
++    cape = any(o['s'][1] > 1.9 and o['s'][0] > 1 and o['c'][2] > .5 and o['tag'] != 'skip' for o in M.out)
++    def arm(q): sx = 1 if q == 'R' else -1; el, hn = H['e'+q]; return V(sx*(w+.42), 3.55, 0), V(*el), V(*hn)
++    for o in M.out:
++        c, s, R, t = o['c'], o['s'], o['R'], o['tag']; x = abs(c[0])
++        if fix: t = fix(o, t) or t; c, s = o['c'], o['s']; x = abs(c[0])
++        if t == 'skip' or max(s) < .035: continue
++        if cape and c[2] > .5 and c[1] < 2.6 and s[0] < .7 and s[1] < 1.3 and t is None: continue
++        if t and t[:4] == 'Held':
++            if items: Rh, th, zh = info['held'][t[4]]; rows.append(row(t, o, Q_@(Rh.T@(c-th)/zh), s/zh, Q_@Rh.T@R))
++            continue
++        if t is None and foe:
++            if fn is foes.e16 and c[0] < -1.2 and c[2] < -.6: t = 'Flame'
++            if fn is foes.e15 and (c[2] < -1 or s[1] > 1.9 and s[0] < .2): continue
++            if fn is foes.e5 and c[2] < -1.2 and c[0] < -.5 or fn is foes.e14 and c[2] < -1.2 and c[0] < -.5: t = 'CarryL'
++        if t == 'Flame': rows.append(row('LeftHand', o, c-V(-1.9, 2.1, -1.05), s, R)); continue
++        if t is None and H and not foe:
++            best = None
++            for q in 'RL':
++                A, E, N = arm(q); hand = V(*H[q])
++                if o.get('limb'):
++                    for part, a, b, top_, ln in (('UpperArm', A, E, .4, .8), ('LowerArm', E, N, .3, .85)):
++                        tt, d = seg(c, a, b)
++                        if d < .3 and min(s[0], s[2]) > .6: best = (q, part, a, b, top_, ln, tt)
++                if best: break
++                if np.linalg.norm(c-hand) < .3 and min(s) > .05 and max(s) < .95: t = ('Right' if q == 'R' else 'Left')+'Hand'; rows.append(row(t, o, (0, 0, 0) if s[1] > .3 else (0, c[1]-hand[1], 0), s*1.15, np.eye(3))); break
++            if best:
++                q, part, a, b, top_, ln, tt = best; rows.append(row(('Right' if q == 'R' else 'Left')+part, o, (0, top_-ln*tt, 0), (s[0]*1.12, s[1], s[2]*1.12), np.eye(3))); continue
++            if t: continue
++            near = min('RL', key=lambda q: np.linalg.norm(c-V(*H[q])))
++            if c[1] > 3.3 and c[2] > -.7 and x/w > 1.12: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
++            elif c[1] < 1.75 and (x > 1.45 or c[1] < .9 and x > 1.2 or c[2] < -1.15): t = 'Side'
++            elif (x > 1.12*w+.1 or c[2] < -.95) and np.linalg.norm(c-V(*H[near])) < 2.4 and c[1] < 6.2: t = 'Carry'+near if abs(H[near][0]) > 1.15 else 'UpperTorso'
++        if t == 'Side':
++            if side: rows.append(row('Side', o, c, s, R))
++            continue
++        if t in ('CarryR', 'CarryL'):
++            if not items: continue
++            b = V(*((-1.35, 2.6, -1.5) if fn is foes.e5 else (-1.45, 2.6, -1.45))) if foe else V(*H[t[5]]); rows.append(row(t, o, c-b, s, R)); continue
++        if t is None:
++            if x/w > 1.12 and c[1] > 3.3: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
++            elif c[1] > 4.2: t = 'Head'
++            elif c[1] < 2.5 and s[1] < 2 or c[1] < 1.4: t = 'LowerTorso'
++            else: t = 'UpperTorso'
++        c = c-V(*REST[t])
++        if t != 'Head':
++            if 'Arm' in t: c[0] -= np.sign(REST[t][0])*(w-1)
++            else: c[0] /= w; s = V(*[s[i]*np.linalg.norm(R[:, i]*V(1/w, 1, 1)) for i in range(3)])
++        rows.append(row(t, o, c, s, R))
++    for c, k, which, d, f in info['arms']:
++        for q in which: add(('Right' if q == 'R' else 'Left')+'LowerArm', (0, .5-(k[0]+k[1])/2, 0), (d/.8, k[1]-k[0], (d+.04)/.82), c, f=f)
++    # ท่ายืนตามภาพ: มือเทียบกับกลางอก, ทิศของในมือ (หัน, เงย, เอียง)
++    pose = []
++    for q in 'RL':
++        if q not in H or foe: continue
++        p = V(*H[q])-V(0, 3.2, 0); e = ''
++        if items and q in info['held']: Rw = info['held'][q][0]@Q_.T; e = ', aim = { %s }' % ', '.join(n(math.degrees(v), 1) for v in (math.atan2(Rw[0, 2], Rw[2, 2]), math.asin(max(-1, min(1, -Rw[1, 2]))), math.atan2(Rw[1, 0], Rw[1, 1])))
++        pose.append('%s = { at = { %s }%s }' % (q, ', '.join(n(v) for v in p), e))
++    h = lambda c: '"%06X"' % c if c is not None else 'nil'
++    return ('{ gown = true, ' if info.get('gown') else '{ ')+'pel = %s, skin = %s, top = %s, sc = %s, sl = %d, w = %s, h = %s, hd = %s, shoe = %s, %sp = {\n%s } }' % ('"%s"' % ('%02X%02X%02X' % tuple(int(round(v)) for v in info['pel']) if not isinstance(info['pel'], str) else info['pel']) if 'pel' in info else 'nil', h(info['skin']), h(info.get('top')), h(info.get('sc')), info.get('sl', 0), n(w*info['k']), n(info['k']), n(info['hd']*info['k']), h(info.get('boot') if info.get('boot') is not None else info.get('shoe')), 'pose = { %s }, ' % ', '.join(pose) if pose else '', ',\n'.join(rows))
++MASK, BASKET, GUN, SHIELD = foes.mask, body.basket, body.gun, body.shield
++# ---------------- ผี: แบ่งเป็นกระดูกไม่กี่ชิ้น ขยับเองใน Ghosts.client.lua ----------------
++def ghost(fn, kind, scale):
++    M = Rec(); st = [0]
++    def head(m, *a, **k): old, m.tag = m.tag, 'head'; real['head'](m, *a, **k); m.tag = old
++    def path(P, W, c, f=(1, .93), rod=False, over=.1):
++        old = M.tag
++        if rod and M.tag == 'guts': M.tag = 'g%d' % (st[0] % 8); st[0] += 1
++        Base.path(M, P, W, c, f, rod, over); M.tag = old
++    M.path = path
++    for mod in (ghosts, body): mod.M = lambda: M; mod.head = head; mod.base = lambda *a, **k: None; mod.fig = real['fig']; mod.arms = real['arms']; mod.hold = real['hold']
++    ghosts.banana = lambda *a, **k: None; ghosts.guts = tagged(GUTS, 'guts')
++    fn(); rows = []; piv = ghosts.SPIV.get(fn.__name__) or PIV[kind]; more = ''.join('%s = true, ' % k for k in ('walk', 'hop') if getattr(fn, k, 0))
++    for o in M.out:
++        c, t = o['c'], o['tag']; x, y, z = c; q = 'R' if x > 0 else 'L'
++        if t in ('head', 'body', 'orbit', 'armR', 'armL', 'legR', 'legL'): pass      # ผีชุดใหม่บอกส่วนมาเอง
++        elif kind == 'krasue':
++            if t is None: t = 'skip' if y < 2 and abs(o['s'][0]-.12) < .001 else 'orbit' if o['glow'] and o['s'][0] < .17 else 'head'
++        elif kind in ('tani', 'takian'):
++            if y < .2 and o['s'][1] < .1 and kind == 'tani' and z < -.7: t = 'skip'
++            elif kind == 'takian' and (np.allclose(o['col']/max(o['col']), rgb(0x5A3E28)/90, atol=.04) or z > .95 or x > .55 and z > .65 or y > 6.2): t = 'skip'
++            elif kind == 'takian' and o['s'][1] < .07 and abs(o['s'][0]-.2) < .001: t = 'orbit'
++            elif t is None: t = 'arm'+q if (abs(x) > 1.0 and 1.7 < y < 4.05 and z < .5) or z < -.95 and y > 1.6 else 'body'
++        elif kind == 'krahang':
++            if t is None: t = 'arm'+q if abs(x) > 1.2 and y > 3.2 else 'body'
++        else:
++            if t is None:
++                if y > 7.25 and abs(x) < .8: t = 'head'
++                elif y < 1.0 and o['glow']: t = 'orbit'
++                elif abs(x) > .93 and y < 6.85: t = 'arm'+q
++                elif y < 3.95 and .35 < abs(x) < .95 and o['s'][0] < .7: t = 'leg'+q
++                else: t = 'body'
++        if t == 'skip': continue
++        if t == 'guts': t = 'g8'
++        rows.append(row(t, o, (c-V(*piv.get(t[:1] if t[0] == 'g' else t, (0, 0, 0))))*scale, o['s']*scale, o['R']))
++    P = ', '.join('%s = { %s }' % (k if len(k) > 1 else 'g', ', '.join(n(v*scale) for v in p)) for k, p in piv.items())
++    return '{ kind = "%s", %sscale = %s, pivot = { %s }, p = {\n%s } }' % (kind, more, n(scale), P, ',\n'.join(rows))
++GUTS = ghosts.guts
++HUM = dict(head=(0, 4, 0), armR=(1.34, 3.55, 0), armL=(-1.34, 3.55, 0))
++PIV = dict(storm=dict(HUM, legR=(.45, 2.0, 0), legL=(-.45, 2.0, 0)), krasue=dict(head=(0, 4.7, 0), g=(0, 4.3, 0)), tani=HUM, takian=HUM, krahang=dict(head=(0, 5.5, 0), armR=(1.5, 5.05, 0), armL=(-1.5, 5.05, 0)), pret=dict(head=(0, 7.4, -.2), armR=(1.0, 6.6, -.05), armL=(-1.0, 6.6, -.05), legR=(.42, 3.9, .1), legL=(-.42, 3.9, .1)))
++# ---------------- อาวุธเฉพาะศัตรู: ยาวไปทาง +Y ในภาพ -> -Z ในเกม ----------------
++def weapon(fn):
++    M = Rec(); fn(M); Q = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float); out = []
++    for o in M.out:
++        s, R = o['s'], Q@o['R']; k = o['k']
++        if k == 'c': s = (s[1], s[0], s[2]); R = R@body.rot(0, 0, 90)
++        out.append([k, [round(float(v), 4) for v in Q@o['c']], [round(float(v), 4) for v in s], [round(float(v), 5) for v in R.reshape(9)], '%02X%02X%02X' % tuple(int(round(x)) for x in o['col']), o['glow']])
++    return out
++def axe(m):
++    m.cy(0, -2.6, 0, .26, 5.6, 0x4A2E1A); m.b(0, 2.2, -.5, .16, .9, 1.0, body.IRON); m.b(0, 1.9, -1.05, .12, 1.6, .36, body.STEEL); m.b(0, 2.3, .5, .16, .5, .6, body.IRON); m.cy(0, 3.0, 0, .34, .3, 0xC98A3A)
++def trident(m):
++    m.cy(0, -2.6, 0, .24, 5.4, foes.NG); m.cy(0, 2.7, 0, .4, .24, body.GOLD); m.b(0, 2.9, 0, .16, 1.5, .34, foes.GR, f=1.15); [m.path([(q*.1, 2.9, 0), (q*.6, 3.1, 0), (q*.55, 4.0, 0)], (.2, .16), foes.GR, (1.15, 1.05)) for q in (-1, 1)]
++def arrow(m): m.cy(0, -.2, 0, .1, 2.4, foes.GR); m.b(0, 2.2, 0, .2, .4, .2, foes.EY); [m.bc(x, -.05, z, .22, .5, .04 if x else .22, foes.EY) for x, z in ((.0, .0),)]
++def torch(m): body.torch(m)
++if __name__ == '__main__':
++    out = ['-- สร้างจาก tools/foeart.py (อย่าแก้ตรงนี้): หน้าตาศัตรู e1-e16 และผี x1-x8 ตามภาพที่เลือกไว้ใน concepts/npcs', '-- ชิ้น = { ส่วนที่เกาะ, ทรง, x, y, z, กว้าง, สูง, ลึก, หมุน x y z, สี, 1 = เรืองแสง }', 'local A = {}']; cnt = {}
++    for i in range(1, 17): t = person(getattr(foes, 'e%d' % i), foe=True); cnt['e%d' % i] = t.count('\n'); out.append('A.e%d = %s' % (i, t))
++    for i, (k, s) in enumerate((('krasue', 1.35), ('krasue', 1.45), ('krahang', 1.4), ('tani', 1.45), ('tani', 1.75), ('takian', 1.6), ('pret', 1.6), ('pret', 1.75), ('pret', 6), ('storm', 1.55), ('storm', 1.6), ('storm', 1.6), ('storm', 1.6), ('storm', 1.55), ('storm', 2.1)), 1): t = ghost(getattr(ghosts, 'x%d' % i), k, s); cnt['x%d' % i] = t.count('\n'); out.append('A.x%d = %s' % (i, t))
++    out.append('A.torch = {\n%s }' % ',\n'.join(row('LeftHand', o, o['c'], o['s'], o['R']) for o in (lambda m: (body.torch(m), m.out)[1])(Rec())))
++    open(os.path.join(ROOT, 'src', 'shared', 'FoeArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(out+['return A', '']))
++    # ---- ชาวเมือง: รหัส = (แบบ, ค่าเพิ่ม) ----
++    def drop(test): return lambda o, t: 'skip' if t != 'Head' and test(o) else None
++    def coat3(o, t):    # ครุยกว้างขึ้น ต้นขาจะได้ไม่ทะลุ
++        if t is None and 1.2 < o['s'][2] < 1.32 and o['c'][1] < 1.75: o['s'] = V(o['s'][0]*1.03, o['s'][1], o['s'][2]+.26); o['c'] = V(o['c'][0], o['c'][1], .13)
++        elif t is None and o['s'][0] > 1.9 and abs(o['s'][2]-.3) < .02 and o['c'][2] > .4: o['c'] = V(o['c'][0], o['c'][1], .72)
++    P = dict(market=(quest.q1, {}), smith=(quest.q2, dict(fix=lambda o, t: 'skip' if t == 'HeldL' else None)), palace=(quest.q3, dict(fix=coat3)), fort=(quest.q5, dict(side=True)),
++        japan=(quest.q6, dict(fix=lambda o, t: 'LowerTorso' if t is None and o.get('limb') and o['c'][2] > .1 and o['c'][1] < 2.6 else None)), dutch=(quest.q7, dict(side=True)), portugal=(quest.q8, dict(side=True)), priest=(quest.q9, dict(side=True, fix=lambda o, t: 'Side' if t is None and abs(o['c'][0]-1.75) < .3 and abs(o['c'][2]-.2) < .3 and (o['s'][0] < .5 or o['c'][1] > 5) else None)), lopburi=(quest.q10, dict(side=True)),
++        bang=(quest.q11, dict(fix=drop(lambda o: o['c'][2] < -.95 or max(o['s']) > 3))), mahout=(quest.q12, dict(side=True, fix=lambda o, t: 'LowerTorso' if t is None and o['c'][2] > -.6 and .9 < o['c'][0] < 1.6 and o['c'][1] < 2.2 else None)), north=(quest.q13, dict(side=True)), shaman=(quest.q14, dict(side=True)), stable=(quest.q15, dict(side=True)))
++    def carry(o, t): return 'UpperTorso' if t == 'Side' or t is None and (o.get('limb') and o['s'][0] < .3 or abs(o['c'][2]) > 1.3) else None
++    for i in range(1, 17): P['t%d' % i] = (getattr(town, 't%d' % i), {})
++    P['t6'] = (town.t6, dict(fix=drop(lambda o: o['c'][2] > .9))); P['t5'] = (town.t5, dict(fix=drop(lambda o: o['c'][0] > 1.2 and o['c'][1] < 2.1)))
++    P['t1'] = (town.t1, dict(fix=carry)); P['t11'] = (town.t11, dict(fix=drop(lambda o: o['c'][2] < -.95 or o['c'][1] < .3)))
++    P['c6'] = (town.t6, dict(items=False, fix=drop(lambda o: o['c'][2] > .9 or o['c'][2] < -.95))); P['c3'] = (town.t3, dict(items=False, fix=drop(lambda o: o['c'][2] < -1.2))); P['c5'] = (town.t5, dict(items=False, fix=drop(lambda o: o['c'][2] < -.95 or o['c'][0] > 1.2 and o['c'][1] < 2.1))); P['c12'] = (town.t12, dict(items=False))
++    P['hermit'] = (masters.m1, {}); P['tigerman'] = (masters.m2, {})      # ครูในพิธีลงยันต์
++    fo = ['-- สร้างจาก tools/foeart.py (อย่าแก้ตรงนี้): หน้าตาคนให้เควสและชาวเมืองตามภาพใน concepts/npcs', 'local A = {}']
++    for k, (fn, kw) in P.items(): t = person(fn, **kw); cnt[k] = t.count('\n'); fo.append('A.%s = %s' % (k, t))
++    def sit(o, t):      # พระนั่ง: เอาเฉพาะหัว ลูกประคำ และตาลปัตร
++        c = o['c']
++        if t == 'Head': return
++        if c[0] > 1.6 and abs(c[2]-.5) < .2: return 'Side'
++        if o['k'] == 'e' and c[1] > 1.5 or c[2] < -.35 and abs(c[0]) < .05 and 1.6 < c[1] < 2.3 and max(o['s']) < .4: o['c'] = V(c[0], c[1]+.97, c[2]-.33); return 'UpperTorso'
++        return 'skip'
++    hh = person(quest.q4, fix=sit, side=True); fo.append('A.monk = %s' % hh)
++    open(os.path.join(ROOT, 'src', 'shared', 'FolkArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(fo+['return A', ''])); print('folk', sum(map(len, fo)))
++    W = dict(foe_axe=dict(Main=weapon(axe)), foe_trident=dict(Main=weapon(trident)), foe_jade_spear=dict(Main=weapon(lambda m: body.spear(m, 3.4, 2.6, foes.NG, foes.GR, body.GOLD))), foe_jade_sword=dict(Main=weapon(lambda m: body.sword(m, 2.8, body.GOLD, foes.NG, .35, 0x9FF2D0))), foe_bow=dict(Main=weapon(arrow), Off=weapon(lambda m: body.bow(m, foes.NG))))
++    json.dump(W, open(os.path.join(ROOT, 'tools', 'foe_weapons.json'), 'w')); print(cnt, {k: sum(map(len, v.values())) for k, v in W.items()}, sum(map(len, out)))
+--- /d/RobloxGame/Ayut/AyutthayaDekThum/src/client/Ghosts.client.lua	2026-12-28 10:03:39.464473100 +0700
++++ src/client/Ghosts.client.lua	2026-12-28 17:04:27.706108200 +0700
+@@ -1,156 +1,160 @@
+--- ผี: วาดทับหุ่นของเซิร์ฟเวอร์ฝั่งเครื่องผู้เล่น  กระสือลอยไส้แกว่ง กระหังกระพือกระด้ง ตานี/ตะเคียนลอยเรี่ยพื้น เปรตเดินโย่ง
+--- เซิร์ฟเวอร์ยังตัดสินตำแหน่งและความเสียหายเหมือนเดิม
+-local RS = game:GetService("ReplicatedStorage")
+-local Run = game:GetService("RunService")
+-local Players = game:GetService("Players")
+-local Debris = game:GetService("Debris")
+-local UIS = game:GetService("UserInputService")
+-local Art = require(RS:WaitForChild("Shared"):WaitForChild("FoeArt"))
+-local Parts = require(script.Parent:WaitForChild("FoeParts"))
+-local F = require(script.Parent:WaitForChild("Fighter"))
+-local cam = workspace.CurrentCamera
+-local V3, CF, ANG, rad, sin, cos, pi, clamp = Vector3.new, CFrame.new, CFrame.Angles, math.rad, math.sin, math.cos, math.pi, math.clamp
+-local CAP = UIS.TouchEnabled and not UIS.MouseEnabled and 4 or 9
+-local NEAR, FAR = 150, 190
+-local folder = Instance.new("Folder"); folder.Name = "Ghosts"; folder.Parent = workspace
+-local list, dead = {}, {}
+-local SPACE = { krasue = 5, krahang = 6.5, tani = 5, takian = 5, pret = 6 }
+-local function ease(t) t = clamp(t, 0, 1); return t * t * (3 - 2 * t) end
+-local function angle(a) return (a + pi) % (2 * pi) - pi end
+-local function veil(m, v) for _, p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = v end end end
+-local flash = Instance.new("Highlight"); flash.FillColor, flash.FillTransparency, flash.OutlineTransparency, flash.DepthMode, flash.Enabled, flash.Parent = Color3.fromRGB(220, 255, 236), 0.4, 1, Enum.HighlightDepthMode.Occluded, false, folder
+-local flashAt = 0
+-
+-local function make(m)
+-	local art = Art[m:GetAttribute("Form") or ""]; local hum, root = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
+-	if not (art and art.kind and hum and root and hum.Health > 0 and F.foes[m]) then return end
+-	local g = Instance.new("Model"); g.Name = "Ghost"
+-	local u = { m = g, src = m, hum = hum, art = art, kind = art.kind, k = art.scale, bones = {}, solid = {}, foe = F.foes[m], t = math.random() * 20, p = math.random(), pos = root.Position, v = Vector3.zero, yaw = select(2, root.CFrame:ToOrientation()), stand = m:GetAttribute("Stand") or 3, jolt = 0, late = 0, born = 0, hp = hum.Health }
+-	for _, r in ipairs(art.p) do
+-		local b = u.bones[r[1]]
+-		if not b then b = { p = Parts.bone(g, r[1]), at = CF(table.unpack(art.pivot[r[1]] or r[1]:match("^g%d$") and art.pivot.g or { 0, 0, 0 })) }; u.bones[r[1]] = b end
+-		table.insert(u.solid, Parts.add(b.p, r))
+-	end
+-	for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = 1 end
+-	g.Parent = folder
+-	u.watch = hum.HealthChanged:Connect(function(h) if h < u.hp - 0.5 then u.jolt = os.clock(); flash.Adornee, flash.Enabled, flashAt = g, true, u.jolt end; u.hp = h end)
+-	veil(m, 1); u.foe.skin = u; list[m] = u
+-end
+-local function drop(m, u) list[m] = nil; u.watch:Disconnect(); if u.foe.skin == u then u.foe.skin = nil end; u.m:Destroy() end
+-
+----------------- ท่า ----------------
+--- คืน ยกแขน (0-1), พุ่ง (0-1) ตามจังหวะตีของเซิร์ฟเวอร์
+-local function strike(a)
+-	if a.t < a.wind then return ease(a.t / a.wind), 0 end
+-	local x = a.t - a.wind; return 1 - ease(x / 0.13), ease(x / 0.12) * (1 - ease((x - 0.2) / 0.3))
+-end
+-local function pose(u, at, dt)
+-	local t, speed = u.t, u.v.Magnitude
+-	local loc = CFrame.fromOrientation(0, u.yaw, 0):VectorToObjectSpace(u.v)
+-	local a = u.foe.act; local up, hit, dizzy = 0, 0, 0
+-	if a then
+-		a.t = a.t + ((u.foe.freeze or 0) > os.clock() and dt * 0.08 or dt)
+-		if a.t >= a.dur then u.foe.act = nil elseif a.name == "flinch" or a.name == "stun" then dizzy = sin(pi * clamp(a.t / a.dur, 0, 1)) else up, hit = strike(a) end
+-	end
+-	local j = (os.clock() - u.jolt) / 0.3; if j < 1 then dizzy = math.max(dizzy, sin(pi * j) * 0.6) end
+-	u.lean = (u.lean or 0) + (clamp(-loc.Z / 17, -1, 1) - (u.lean or 0)) * (1 - math.exp(-dt * 5))
+-	u.side = (u.side or 0) + (clamp(loc.X / 17, -1, 1) - (u.side or 0)) * (1 - math.exp(-dt * 5))
+-	local L, S = u.lean, u.side
+-	local base, turn = at, {}
+-	if u.kind == "krasue" then
+-		base = at * CF(0, 0.35 * sin(t * 1.9) - 0.5 * up, -2.6 * hit + 0.8 * up) * ANG(0, 0, -S * 0.2)
+-		turn.head = ANG(-0.22 * L + 0.4 * up - 0.5 * hit + 0.5 * dizzy, 0.1 * sin(t * 0.9), 0.08 * sin(t * 1.3) + 0.4 * dizzy)
+-		for i = 0, 8 do turn["g" .. i] = ANG(-0.55 * L - 0.5 * hit + 0.14 * sin(t * 2.3 + i * 0.9), 0, 0.3 * S + 0.14 * sin(t * 2 + i * 1.7) + (up * 0.35 + dizzy * 0.3) * (i < 8 and sin(i * 2.4) or 0)) end
+-	elseif u.kind == "krahang" then
+-		local flap = sin(t * (5 + 3 * math.abs(L))); base = at * CF(0, 0.9 + 0.4 * sin(t * 2.1) + 1.4 * up - 1.4 * hit, 1.2 * up - 2 * hit)
+-		turn.body = ANG(-0.3 * L + 0.3 * up - 0.5 * hit + 0.4 * dizzy, 0, -S * 0.35)
+-		turn.head = turn.body * ANG(0.2 * L, 0, 0)
+-		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = ANG(0.3 * up, q * (0.5 * up - 0.9 * hit), q * (0.16 + 0.3 * flap + 0.5 * up)) end
+-	elseif u.kind == "pret" then
+-		local amp = clamp(speed / 9, 0, 1); u.p = (u.p + dt * speed / 13) % 1; local s = sin(u.p * 2 * pi)
+-		base = at * CF(0, 0.18 * u.k * math.abs(s) * amp - 0.35 * hit, -1.2 * hit)
+-		turn.body = ANG(-0.1 * L - 0.05 + 0.18 * up - 0.42 * hit + 0.2 * dizzy, 0.12 * s * amp, 0.05 * sin(t * 0.8) + 0.05 * s * amp + 0.12 * dizzy)
+-		turn.head = turn.body * ANG(0.12 + 0.1 * sin(t * 0.7) + 0.25 * hit, 0.35 * sin(t * 0.45), 0.12 * sin(t * 0.6))
+-		turn.legR, turn.legL = ANG(0.5 * s * amp, 0, 0), ANG(-0.5 * s * amp, 0, 0)
+-		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = turn.body * ANG(-q * 0.35 * s * amp + 0.06 * sin(t * 1.1 + q) + 2.7 * up + 0.7 * hit, 0, q * (0.06 + 0.25 * up * (1 - hit))) end
+-	else
+-		base = at * CF(0, 0.45 + 0.18 * sin(t * 1.5) + 0.3 * up, 0.5 * up - 2.2 * hit) * ANG(-0.16 * L + 0.12 * up - 0.3 * hit + 0.35 * dizzy, 0, -S * 0.15 + 0.03 * sin(t * 1.1))
+-		turn.head = ANG(-0.15 * up + 0.2 * hit, 0.12 * sin(t * 0.6), 0.1 * sin(t * 0.8) + 0.3 * dizzy)
+-		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = ANG((q == 1 and 0.05 or 0.3) + 0.08 * sin(t * 1.4 + q) + 1.5 * up + 0.5 * hit, 0, q * (0.25 * up)) end
+-	end
+-	-- แขนและหัวตามลำตัวเอียงของเปรต/กระหัง: หมุนรอบสะโพก
+-	local hub = u.kind == "pret" and CF(0, 3.7 * u.k, 0) or u.kind == "krahang" and CF(0, 3.6, 0) or nil
+-	for n, b in pairs(u.bones) do
+-		local r = turn[n] or CFrame.identity
+-		if n == "orbit" then b.p.CFrame = at * CF(0, u.kind == "pret" and 0 or 0.25 * sin(t), 0) * ANG(0, t * (u.kind == "pret" and 0.25 or 0.7), 0)
+-		elseif hub and turn.body and n ~= "legR" and n ~= "legL" then
+-			local w = hub * turn.body * hub:Inverse()
+-			b.p.CFrame = n == "body" and base * w or base * w * b.at * turn.body:Inverse() * r
+-		else b.p.CFrame = base * b.at * r end
+-	end
+-end
+-local function animate(u, dt)
+-	local root = u.src:FindFirstChild("HumanoidRootPart"); if not root then return end
+-	u.t = u.t + dt
+-	local v = (root.Position - u.pos) / dt; v = V3(v.X, 0, v.Z); if v.Magnitude > 60 then v = Vector3.zero end
+-	u.pos, u.v = root.Position, u.v:Lerp(v, 1 - math.exp(-dt * 8))
+-	local _, ry = root.CFrame:ToOrientation(); u.yaw = u.yaw + angle(ry - u.yaw) * (1 - math.exp(-dt * 9))
+-	-- เว้นระยะในภาพ ไม่ให้ลอยทับตัวผู้เล่น
+-	local gap, push = SPACE[u.kind] or 5, Vector3.zero
+-	for _, plr in ipairs(Players:GetPlayers()) do
+-		local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+-		if r then local g = u.pos + (u.off or push) - r.Position; g = V3(g.X, 0, g.Z); local m = g.Magnitude; if m < gap and math.abs(r.Position.Y - u.pos.Y) < 9 then push = push + (m > 0.05 and g / m or V3(0, 0, 1)) * (gap - m) end end
+-	end
+-	u.off = (u.off or Vector3.zero) * math.exp(-dt * 1.5) + push * (1 - math.exp(-dt * 10)); if u.off.Magnitude > 5 then u.off = u.off.Unit * 5 end
+-	u.at = CF(u.pos + u.off - V3(0, u.stand, 0)) * ANG(0, u.yaw, 0)
+-	pose(u, u.at, dt)
+-	if u.born < 1 then u.born = math.min(1, u.born + dt / 0.6); for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = 1 - u.born end end
+-end
+-local function kill(m, u)
+-	list[m] = nil; u.watch:Disconnect(); u.gone, u.foe.act, u.v = 0, nil, Vector3.zero; table.insert(dead, u)
+-	local a = Instance.new("Attachment"); a.WorldPosition, a.Parent = u.pos + V3(0, u.kind == "pret" and 4 or 1, 0), workspace.Terrain
+-	local e = Instance.new("ParticleEmitter"); e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle = "rbxasset://textures/particles/sparkles_main.dds", 0, NumberRange.new(0.8, 1.6), NumberRange.new(3, 9), Vector2.new(180, 180)
+-	e.Size, e.Transparency, e.Color, e.LightEmission, e.Acceleration, e.Parent = NumberSequence.new(0.7, 0.1), NumberSequence.new(0.1, 1), ColorSequence.new(u.kind == "krasue" and Color3.fromRGB(255, 150, 70) or Color3.fromRGB(140, 255, 190)), 0.9, V3(0, 6, 0), a
+-	e:Emit(26); Debris:AddItem(a, 2)
+-end
+--- สลายเป็นควันลอยขึ้น
+-local function fade(u, dt)
+-	u.gone = u.gone + dt / 1.1; if u.gone >= 1 then u.m:Destroy(); return true end
+-	u.t = u.t + dt; pose(u, (u.at or CF(u.pos)) * CF(0, 2.5 * u.gone * u.gone, 0) * ANG(0.25 * u.gone, 0, 0), dt)
+-	for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = u.gone end
+-end
+-
+----------------- วนทำงาน ----------------
+-local function fits(m) local a = Art[m:GetAttribute("Form") or ""]; return a ~= nil and a.kind ~= nil and not m:GetAttribute("OwnModel") end
+-task.spawn(function()
+-	local n = 0
+-	while true do
+-		task.wait(0.15); n = n + 1
+-		local c, count, best, bd, last, ld = cam.CFrame.Position, 0, nil, NEAR, nil, 0
+-		for m, u in pairs(list) do
+-			if m.Parent and F.foes[m] then
+-				count = count + 1; local d = (u.pos - c).Magnitude; if n % 8 == 0 then veil(m, 1) end
+-				if d > FAR then drop(m, u); veil(m, 0); count = count - 1 elseif d > ld then last, ld = m, d end
+-			end
+-		end
+-		for m in pairs(F.foes) do
+-			local r = not list[m] and m.Parent and fits(m) and m:FindFirstChild("HumanoidRootPart"); local h = r and m:FindFirstChildOfClass("Humanoid")
+-			if h and h.Health > 0 then local d = (r.Position - c).Magnitude; if d < bd then best, bd = m, d end end
+-		end
+-		if best and count >= CAP then if last and ld > bd + 25 then local u = list[last]; drop(last, u); veil(last, 0) else best = nil end end
+-		if best then local ok, e = pcall(make, best); if not ok then warn("สร้างผีไม่สำเร็จ: " .. tostring(e)); task.wait(2) end end
+-	end
+-end)
+-local bad = {}
+-local function safe(f, ...) local ok, r = pcall(f, ...); if not ok and not bad[r] then bad[r] = true; warn("ผี: " .. tostring(r)) end; return ok and r end
+-Run.PreSimulation:Connect(function(dt)
+-	dt = clamp(dt, 0.001, 0.05); local c = cam.CFrame
+-	for m, u in pairs(list) do
+-		if not m.Parent or u.hum.Health <= 0 then safe(kill, m, u) else
+-			u.late = u.late + dt; local v = u.pos - c.Position; local d = v.Magnitude
+-			if u.late >= ((d > 30 and v.Unit:Dot(c.LookVector) < 0.3) and 0.2 or d > 100 and 0.05 or 0) then local l = u.late; u.late = 0; safe(animate, u, l) end
+-		end
+-	end
+-	for i = #dead, 1, -1 do if safe(fade, dead[i], dt) then table.remove(dead, i) end end
+-	if flash.Enabled and os.clock() - flashAt > 0.09 then flash.Enabled = false end
+-end)
++-- ผี: วาดทับหุ่นของเซิร์ฟเวอร์ฝั่งเครื่องผู้เล่น  กระสือลอยไส้แกว่ง กระหังกระพือกระด้ง ตานี/ตะเคียนลอยเรี่ยพื้น เปรตเดินโย่ง
++-- เซิร์ฟเวอร์ยังตัดสินตำแหน่งและความเสียหายเหมือนเดิม
++local RS = game:GetService("ReplicatedStorage")
++local Run = game:GetService("RunService")
++local Players = game:GetService("Players")
++local Debris = game:GetService("Debris")
++local UIS = game:GetService("UserInputService")
++local Art = require(RS:WaitForChild("Shared"):WaitForChild("FoeArt"))
++local Parts = require(script.Parent:WaitForChild("FoeParts"))
++local F = require(script.Parent:WaitForChild("Fighter"))
++local cam = workspace.CurrentCamera
++local V3, CF, ANG, rad, sin, cos, pi, clamp = Vector3.new, CFrame.new, CFrame.Angles, math.rad, math.sin, math.cos, math.pi, math.clamp
++local CAP = UIS.TouchEnabled and not UIS.MouseEnabled and 4 or 9
++local NEAR, FAR = 150, 190
++local folder = Instance.new("Folder"); folder.Name = "Ghosts"; folder.Parent = workspace
++local list, dead = {}, {}
++local SPACE = { krasue = 6.5, krahang = 9, tani = 7.5, takian = 7.5, storm = 9, pret = 6 }
++local function ease(t) t = clamp(t, 0, 1); return t * t * (3 - 2 * t) end
++local function angle(a) return (a + pi) % (2 * pi) - pi end
++local function veil(m, v) for _, p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = v end end end
++local flash = Instance.new("Highlight"); flash.FillColor, flash.FillTransparency, flash.OutlineTransparency, flash.DepthMode, flash.Enabled, flash.Parent = Color3.fromRGB(220, 255, 236), 0.4, 1, Enum.HighlightDepthMode.Occluded, false, folder
++local flashAt = 0
++
++local function make(m)
++	local art = Art[m:GetAttribute("Form") or ""]; local hum, root = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
++	if not (art and art.kind and hum and root and hum.Health > 0 and F.foes[m]) then return end
++	local g = Instance.new("Model"); g.Name = "Ghost"
++	local u = { m = g, src = m, hum = hum, art = art, kind = art.kind, k = art.scale, bones = {}, solid = {}, foe = F.foes[m], t = math.random() * 20, p = math.random(), pos = root.Position, v = Vector3.zero, yaw = select(2, root.CFrame:ToOrientation()), stand = m:GetAttribute("Stand") or 3, jolt = 0, late = 0, born = 0, hp = hum.Health }
++	for _, r in ipairs(art.p) do
++		local b = u.bones[r[1]]
++		if not b then b = { p = Parts.bone(g, r[1]), at = CF(table.unpack(art.pivot[r[1]] or r[1]:match("^g%d$") and art.pivot.g or { 0, 0, 0 })) }; u.bones[r[1]] = b end
++		table.insert(u.solid, Parts.add(b.p, r))
++	end
++	for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = 1 end
++	g.Parent = folder
++	u.watch = hum.HealthChanged:Connect(function(h) if h < u.hp - 0.5 then u.jolt = os.clock(); flash.Adornee, flash.Enabled, flashAt = g, true, u.jolt end; u.hp = h end)
++	veil(m, 1); u.foe.skin = u; list[m] = u
++end
++local function drop(m, u) list[m] = nil; u.watch:Disconnect(); if u.foe.skin == u then u.foe.skin = nil end; u.m:Destroy() end
++
++---------------- ท่า ----------------
++-- คืน ยกแขน (0-1), พุ่ง (0-1) ตามจังหวะตีของเซิร์ฟเวอร์
++local function strike(a)
++	if a.t < a.wind then return ease(a.t / a.wind), 0 end
++	local x = a.t - a.wind; return 1 - ease(x / 0.13), ease(x / 0.12) * (1 - ease((x - 0.2) / 0.3))
++end
++local function pose(u, at, dt)
++	local t, speed = u.t, u.v.Magnitude
++	local loc = CFrame.fromOrientation(0, u.yaw, 0):VectorToObjectSpace(u.v)
++	local a = u.foe.act; local up, hit, dizzy = 0, 0, 0
++	if a then
++		a.t = a.t + ((u.foe.freeze or 0) > os.clock() and dt * 0.08 or dt)
++		if a.t >= a.dur then u.foe.act = nil elseif a.name == "flinch" or a.name == "stun" then dizzy = sin(pi * clamp(a.t / a.dur, 0, 1)) else up, hit = strike(a) end
++	end
++	local j = (os.clock() - u.jolt) / 0.3; if j < 1 then dizzy = math.max(dizzy, sin(pi * j) * 0.6) end
++	u.lean = (u.lean or 0) + (clamp(-loc.Z / 17, -1, 1) - (u.lean or 0)) * (1 - math.exp(-dt * 5))
++	u.side = (u.side or 0) + (clamp(loc.X / 17, -1, 1) - (u.side or 0)) * (1 - math.exp(-dt * 5))
++	local L, S = u.lean, u.side
++	local base, turn = at, {}
++	-- คอเอียงค้าง แล้วกระตุกเป็นพัก ๆ
++	local q = (t + (u.p or 0) * 5) % 5.5; local tilt = (0.24 * sin(t * 0.35) + (q < 0.5 and 0.22 * sin(q * 38) * (1 - q * 2) or 0)) * (1 - up) * (1 - hit)
++	if u.kind == "krasue" then
++		base = at * CF(0, 0.35 * sin(t * 1.9) - 0.5 * up, -2.6 * hit + 0.8 * up) * ANG(0, 0, -S * 0.2)
++		turn.head = ANG(-0.22 * L + 0.4 * up - 0.5 * hit + 0.5 * dizzy, 0.1 * sin(t * 0.9), 0.08 * sin(t * 1.3) + tilt + 0.4 * dizzy)
++		for i = 0, 8 do turn["g" .. i] = ANG(-0.55 * L - 0.5 * hit + 0.14 * sin(t * 2.3 + i * 0.9), 0, 0.3 * S + 0.14 * sin(t * 2 + i * 1.7) + (up * 0.35 + dizzy * 0.3) * (i < 8 and sin(i * 2.4) or 0)) end
++	elseif u.kind == "krahang" then
++		local flap = sin(t * (5 + 3 * math.abs(L))); base = at * CF(0, 0.9 + 0.4 * sin(t * 2.1) + 1.4 * up - 1.4 * hit, 1.2 * up - 2 * hit)
++		turn.body = ANG(-0.3 * L + 0.3 * up - 0.5 * hit + 0.4 * dizzy, 0, -S * 0.35)
++		turn.head = turn.body * ANG(0.2 * L, 0, 0)
++		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = ANG(0.3 * up, q * (0.5 * up - 0.9 * hit), q * (0.16 + 0.3 * flap + 0.5 * up)) end
++	elseif u.kind == "pret" then
++		local amp = clamp(speed / 9, 0, 1); u.p = (u.p + dt * speed / 13) % 1; local s = sin(u.p * 2 * pi)
++		base = at * CF(0, 0.18 * u.k * math.abs(s) * amp - 0.35 * hit, -1.2 * hit)
++		turn.body = ANG(-0.1 * L - 0.05 + 0.18 * up - 0.42 * hit + 0.2 * dizzy, 0.12 * s * amp, 0.05 * sin(t * 0.8) + 0.05 * s * amp + 0.12 * dizzy)
++		turn.head = turn.body * ANG((u.k > 4 and -0.12 or 0.12) + 0.1 * sin(t * 0.7) + 0.25 * hit, 0.35 * sin(t * 0.45), 0.12 * sin(t * 0.6))
++		turn.legR, turn.legL = ANG(0.5 * s * amp, 0, 0), ANG(-0.5 * s * amp, 0, 0)
++		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = turn.body * ANG(-q * 0.35 * s * amp + 0.06 * sin(t * 1.1 + q) + 2.7 * up + 0.7 * hit, 0, q * (0.06 + 0.25 * up * (1 - hit))) end
++	else
++		local amp = clamp(speed / 12, 0, 1); u.p = (u.p + dt * speed / (6 * u.k)) % 1; local s = sin(u.p * 2 * pi)
++		turn.legR, turn.legL = ANG(0.6 * s * amp, 0, 0), ANG(-0.6 * s * amp, 0, 0)
++		base = at * CF(0, (u.art.hop and 1.6 * math.abs(s) * amp or u.art.walk and 0.12 * math.abs(s) * amp or 0.45 + 0.18 * sin(t * 1.5)) + 0.3 * up, 0.5 * up - 2.2 * hit) * ANG(-0.16 * L + 0.12 * up - 0.3 * hit + 0.35 * dizzy, 0, -S * 0.15 + 0.03 * sin(t * 1.1))
++		turn.head = ANG(-0.15 * up + 0.2 * hit, 0.12 * sin(t * 0.6), tilt + 0.3 * dizzy)
++		for q, n in pairs({ [1] = "armR", [-1] = "armL" }) do turn[n] = ANG((q == 1 and 0.05 or 0.3) + 0.08 * sin(t * 1.4 + q) + 1.5 * up + 0.5 * hit, 0, q * (0.25 * up)) end
++	end
++	-- แขนและหัวตามลำตัวเอียงของเปรต/กระหัง: หมุนรอบสะโพก
++	local hub = u.kind == "pret" and CF(0, 3.7 * u.k, 0) or u.kind == "krahang" and CF(0, 3.6, 0) or nil
++	for n, b in pairs(u.bones) do
++		local r = turn[n] or CFrame.identity
++		if n == "orbit" then b.p.CFrame = at * CF(0, u.kind == "pret" and 0 or 0.25 * sin(t), 0) * ANG(0, t * (u.kind == "pret" and 0.25 or 0.7), 0)
++		elseif hub and turn.body and n ~= "legR" and n ~= "legL" then
++			local w = hub * turn.body * hub:Inverse()
++			b.p.CFrame = n == "body" and base * w or base * w * b.at * turn.body:Inverse() * r
++		else b.p.CFrame = base * b.at * r end
++	end
++end
++local function animate(u, dt)
++	local root = u.src:FindFirstChild("HumanoidRootPart"); if not root then return end
++	u.t = u.t + dt
++	local v = (root.Position - u.pos) / dt; v = V3(v.X, 0, v.Z); if v.Magnitude > 60 then v = Vector3.zero end
++	u.pos, u.v = root.Position, u.v:Lerp(v, 1 - math.exp(-dt * 8))
++	local _, ry = root.CFrame:ToOrientation(); u.yaw = u.yaw + angle(ry - u.yaw) * (1 - math.exp(-dt * 9))
++	-- เว้นระยะในภาพ ไม่ให้ลอยทับตัวผู้เล่น
++	local gap, push = SPACE[u.kind] or 5, Vector3.zero
++	for _, plr in ipairs(Players:GetPlayers()) do
++		local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
++		if r then local g = u.pos + (u.off or push) - r.Position; g = V3(g.X, 0, g.Z); local m = g.Magnitude; if m < gap and math.abs(r.Position.Y - u.pos.Y) < 9 then push = push + (m > 0.05 and g / m or V3(0, 0, 1)) * (gap - m) end end
++	end
++	u.off = (u.off or Vector3.zero) * math.exp(-dt * 1.5) + push * (1 - math.exp(-dt * 10)); if u.off.Magnitude > 5 then u.off = u.off.Unit * 5 end
++	u.at = CF(u.pos + u.off - V3(0, u.stand, 0)) * ANG(0, u.yaw, 0)
++	pose(u, u.at, dt)
++	if u.born < 1 then u.born = math.min(1, u.born + dt / 0.6); for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = 1 - u.born end end
++end
++local function kill(m, u)
++	list[m] = nil; u.watch:Disconnect(); u.gone, u.foe.act, u.v = 0, nil, Vector3.zero; table.insert(dead, u)
++	local a = Instance.new("Attachment"); a.WorldPosition, a.Parent = u.pos + V3(0, u.kind == "pret" and 4 or 1, 0), workspace.Terrain
++	local e = Instance.new("ParticleEmitter"); e.Texture, e.Rate, e.Lifetime, e.Speed, e.SpreadAngle = "rbxasset://textures/particles/sparkles_main.dds", 0, NumberRange.new(0.8, 1.6), NumberRange.new(3, 9), Vector2.new(180, 180)
++	e.Size, e.Transparency, e.Color, e.LightEmission, e.Acceleration, e.Parent = NumberSequence.new(0.7, 0.1), NumberSequence.new(0.1, 1), ColorSequence.new(u.kind == "krasue" and Color3.fromRGB(255, 150, 70) or Color3.fromRGB(140, 255, 190)), 0.9, V3(0, 6, 0), a
++	e:Emit(26); Debris:AddItem(a, 2)
++end
++-- สลายเป็นควันลอยขึ้น
++local function fade(u, dt)
++	u.gone = u.gone + dt / 1.1; if u.gone >= 1 then u.m:Destroy(); return true end
++	u.t = u.t + dt; pose(u, (u.at or CF(u.pos)) * CF(0, 2.5 * u.gone * u.gone, 0) * ANG(0.25 * u.gone, 0, 0), dt)
++	for _, p in ipairs(u.solid) do p.LocalTransparencyModifier = u.gone end
++end
++
++---------------- วนทำงาน ----------------
++local function fits(m) local a = Art[m:GetAttribute("Form") or ""]; return a ~= nil and a.kind ~= nil and not m:GetAttribute("OwnModel") end
++task.spawn(function()
++	local n = 0
++	while true do
++		task.wait(0.15); n = n + 1
++		local c, count, best, bd, last, ld = cam.CFrame.Position, 0, nil, NEAR, nil, 0
++		for m, u in pairs(list) do
++			if m.Parent and F.foes[m] then
++				count = count + 1; local d = (u.pos - c).Magnitude; if n % 8 == 0 then veil(m, 1) end
++				if d > FAR then drop(m, u); veil(m, 0); count = count - 1 elseif d > ld then last, ld = m, d end
++			end
++		end
++		for m in pairs(F.foes) do
++			local r = not list[m] and m.Parent and fits(m) and m:FindFirstChild("HumanoidRootPart"); local h = r and m:FindFirstChildOfClass("Humanoid")
++			if h and h.Health > 0 then local d = (r.Position - c).Magnitude; if d < bd then best, bd = m, d end end
++		end
++		if best and count >= CAP then if last and ld > bd + 25 then local u = list[last]; drop(last, u); veil(last, 0) else best = nil end end
++		if best then local ok, e = pcall(make, best); if not ok then warn("สร้างผีไม่สำเร็จ: " .. tostring(e)); task.wait(2) end end
++	end
++end)
++local bad = {}
++local function safe(f, ...) local ok, r = pcall(f, ...); if not ok and not bad[r] then bad[r] = true; warn("ผี: " .. tostring(r)) end; return ok and r end
++Run.PreSimulation:Connect(function(dt)
++	dt = clamp(dt, 0.001, 0.05); local c = cam.CFrame
++	for m, u in pairs(list) do
++		if not m.Parent or u.hum.Health <= 0 then safe(kill, m, u) else
++			u.late = u.late + dt; local v = u.pos - c.Position; local d = v.Magnitude
++			if u.late >= ((d > 30 and v.Unit:Dot(c.LookVector) < 0.3) and 0.2 or d > 100 and 0.05 or 0) then local l = u.late; u.late = 0; safe(animate, u, l) end
++		end
++	end
++	for i = #dead, 1, -1 do if safe(fade, dead[i], dt) then table.remove(dead, i) end end
++	if flash.Enabled and os.clock() - flashAt > 0.09 then flash.Enabled = false end
++end)
+--- /d/RobloxGame/Ayut/AyutthayaDekThum/src/server/Enemies.lua	2026-12-28 09:54:59.804960600 +0700
++++ src/server/Enemies.lua	2026-12-28 17:06:59.465129900 +0700
+@@ -65,14 +65,14 @@
+ 	local ll, rl = part(m, "Left Leg", Vector3.new(1, 2, 1), pants, o), part(m, "Right Leg", Vector3.new(1, 2, 1), pants, o)
+ 	local r90, l90, up = CFrame.Angles(0, math.pi / 2, 0), CFrame.Angles(0, -math.pi / 2, 0), CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+ 	motor("RootJoint", root, torso, up, up)
+-	motor("Neck", torso, head, CFrame.new(0, 1, 0) * up, CFrame.new(0, -0.5, 0) * up)
++	motor("Neck", torso, head, CFrame.new(0, s.ghost and kind ~= "pret" and 2.2 or s.art == "x9" and 6.4 or 1, 0) * up, CFrame.new(0, -0.5, 0) * up)
+ 	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0) * r90, CFrame.new(-0.5, 0.5, 0) * r90)
+ 	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0) * l90, CFrame.new(0.5, 0.5, 0) * l90)
+ 	motor("Right Hip", torso, rl, CFrame.new(1, -1, 0) * r90, CFrame.new(0.5, 1, 0) * r90)
+ 	motor("Left Hip", torso, ll, CFrame.new(-1, -1, 0) * l90, CFrame.new(-0.5, 1, 0) * l90)
+ 	-- วางชิ้นส่วนให้ตรงข้อต่อก่อนเชื่อมของตกแต่ง
+ 	la.CFrame, ra.CFrame, ll.CFrame, rl.CFrame = o * CFrame.new(-1.5, 0, 0), o * CFrame.new(1.5, 0, 0), o * CFrame.new(-0.5, -2, 0), o * CFrame.new(0.5, -2, 0)
+-	for _, x in ipairs({ -0.2, 0.2 }) do deco(m, head, Vector3.new(0.14, 0.24, 0.1), CFrame.new(x, 0.1, -0.6), s.ghost and Color3.fromRGB(255, 60, 40) or Color3.fromRGB(20, 16, 14), s.ghost and Enum.Material.Neon or nil) end
++	for _, x in ipairs({ -0.2, 0.2 }) do deco(m, head, Vector3.new(0.14, 0.24, 0.1), CFrame.new(x, 0.1, -0.6), s.ghost and Color3.fromRGB(255, 120, 80) or Color3.fromRGB(20, 16, 14), s.ghost and Enum.Material.Neon or nil) end
+ 	local hum = Instance.new("Humanoid"); hum.RigType = Enum.HumanoidRigType.R6
+ 	hum.MaxHealth, hum.Health, hum.WalkSpeed, hum.DisplayName = s.hp, s.hp, s.speed, s.name
+ 	hum.NameDisplayDistance, hum.HealthDisplayDistance, hum.BreakJointsOnDeath = 70, 70, true
+@@ -158,12 +158,12 @@
+ 		for _, x in ipairs({ -1, 1 }) do deco(m, head, Vector3.new(0.16, 0.5, 0.16), CFrame.new(x * 0.34, -0.2, -0.66) * CFrame.Angles(0, 0, x * 0.2), Color3.fromRGB(250, 244, 224)); deco(m, head, Vector3.new(0.5, 0.14, 0.16), CFrame.new(x * 0.3, 0.32, -0.66) * CFrame.Angles(0, 0, x * 0.45), gold, Enum.Material.Metal); deco(m, head, Vector3.new(0.22, 0.6, 0.4), CFrame.new(x * 0.72, 0.1, 0), gold, Enum.Material.Metal); deco(m, head, Vector3.new(0.24, 0.24, 0.12), CFrame.new(x * 0.25, 0.1, -0.64), Color3.fromRGB(255, 210, 60), Enum.Material.Neon) end
+ 	end
+ 	if s.ghost then
+-		local l = Instance.new("PointLight"); l.Color, l.Range, l.Brightness = kind == "krasue" and Color3.fromRGB(255, 110, 60) or Color3.fromRGB(120, 255, 170), 14, 0.7; l.Parent = torso
++		local l = Instance.new("PointLight"); l.Color, l.Range, l.Brightness = kind == "krasue" and Color3.fromRGB(255, 120, 80) or Color3.fromRGB(150, 190, 165), 14, kind == "krasue" and 0.3 or 0.55; l.Parent = torso
+ 	end
+ 	for _, p in ipairs(m:GetChildren()) do if p:IsA("BasePart") and p ~= root and p ~= head and p ~= torso then p.CanCollide = false end end
+ 	hum.Parent = m
+ 	m.PrimaryPart = root
+-	if kind == "pret" then m:ScaleTo(2.8) elseif s.scale then m:ScaleTo(s.scale) end
++	if kind == "pret" then m:ScaleTo(s.art == "x9" and 6 or 2.8) elseif s.scale then m:ScaleTo(s.scale) end
+ 	return m, hum, root
+ end
+ -- โมเดลบอสที่ทำเอง: ServerStorage/Bosses/<id> (มาจากไฟล์ models/bosses/<id>.rbxmx) ต้องมี Humanoid และ HumanoidRootPart
+--- /d/RobloxGame/Ayut/AyutthayaDekThum/src/shared/GameData.lua	2026-12-28 15:42:24.069815300 +0700
++++ src/shared/GameData.lua	2026-12-28 17:01:37.809097300 +0700
+@@ -1,286 +1,286 @@
+--- ข้อมูลเกมทั้งหมดอยู่ไฟล์นี้: แร่ อาวุธ ศัตรู เควส ปรับตัวเลขและข้อความได้เลย
+-local G = {}
+-
+-G.MONEY = "พดด้วง"
+-local C = Color3.fromRGB
+--- ระดับความหายาก: name, สี, level = เลเวลที่ตีอาวุธระดับนั้นได้
+-G.tiers = {
+-	{ name = "ธรรมดา", color = C(196, 190, 180), level = 1 }, { name = "ดี", color = C(122, 200, 110), level = 3 }, { name = "หายาก", color = C(92, 164, 240), level = 5 },
+-	{ name = "ยอดฝีมือ", color = C(190, 120, 245), level = 8 }, { name = "วิเศษ", color = C(255, 170, 60), level = 11 }, { name = "ตำนาน", color = C(255, 92, 78), level = 15 },
+-}
+--- kind: ore = ขุดในถ้ำ, mat = วัสดุ (ซื้อที่ตลาด/โจรดรอป), trophy = ของจากบอส   from = ที่มาที่แสดงให้ผู้เล่นอ่าน
+-G.items = {
+-	copper = { name = "แร่ทองแดง", tier = 1, kind = "ore", color = C(200, 116, 58), from = "ถ้ำลพบุรี" },
+-	coal = { name = "ถ่านหิน", tier = 1, kind = "ore", color = C(58, 56, 60), from = "ถ้ำลพบุรี" },
+-	tin = { name = "แร่ดีบุก", tier = 1, kind = "ore", color = C(213, 219, 224), from = "ถ้ำบางสะพาน" },
+-	iron = { name = "แร่เหล็ก", tier = 2, kind = "ore", color = C(160, 118, 96), from = "ถ้ำลพบุรี ห้องข้าง" },
+-	lead = { name = "แร่ตะกั่ว", tier = 2, kind = "ore", color = C(127, 135, 151), from = "ถ้ำบางสะพาน" },
+-	silver = { name = "แร่เงิน", tier = 3, kind = "ore", color = C(236, 242, 250), from = "ถ้ำลพบุรี ห้องในสุด" },
+-	gold = { name = "แร่ทองคำ", tier = 3, kind = "ore", color = C(255, 201, 60), from = "ถ้ำบางสะพาน ห้องลึก" },
+-	quartz = { name = "ผลึกแก้วขาว", tier = 3, kind = "ore", color = C(240, 226, 248), from = "ถ้ำนาคา" },
+-	ruby = { name = "ทับทิม", tier = 4, kind = "ore", color = C(224, 38, 60), from = "ถ้ำบางสะพาน ห้องลึก และถ้ำนาคา" },
+-	emerald = { name = "มรกต", tier = 4, kind = "ore", color = C(31, 191, 107), from = "ถ้ำนาคา ห้องผลึก" },
+-	topaz = { name = "บุษราคัม", tier = 4, kind = "ore", color = C(255, 176, 32), from = "ถ้ำนาคา ห้องผลึก" },
+-	namphi = { name = "เหล็กน้ำพี้", tier = 5, kind = "ore", color = C(93, 134, 200), from = "ถ้ำนาคา ริมทะเลสาบ" },
+-	leklai = { name = "เหล็กไหล", tier = 5, kind = "ore", color = C(110, 70, 160), from = "ถ้ำนาคา ห้องบัลลังก์" },
+-	star = { name = "สะเก็ดดาวตก", tier = 6, kind = "ore", color = C(159, 232, 255), from = "ถ้ำนาคา เกาะกลางทะเลสาบ" },
+-	wood = { name = "ไม้เนื้อแข็ง", tier = 1, kind = "mat", color = C(134, 88, 52), from = "ร้านยายจัน หรือโจรดรอป" },
+-	leather = { name = "หนังสัตว์", tier = 1, kind = "mat", color = C(156, 104, 66), from = "ร้านยายจัน หรือโจรดรอป" },
+-	cord = { name = "เชือกไหมถัก", tier = 2, kind = "mat", color = C(178, 44, 48), from = "ร้านยายจัน หรือโจรดรอป" },
+-	powder = { name = "ดินปืน", tier = 2, kind = "mat", color = C(70, 66, 62), from = "ร้านยายจัน หรือโจรพม่าดรอป" },
+-	lacquer = { name = "น้ำรักปิดทอง", tier = 3, kind = "mat", color = C(168, 72, 30), from = "ร้านยายจัน" },
+-	soul = { name = "เศษวิญญาณ", tier = 3, kind = "mat", color = C(150, 255, 200), from = "ผีตอนกลางคืน หรือทหารผีในถ้ำนาคา", enemy = "ghost" },
+-	t_tiger = { name = "เขี้ยวเสือสมิง", tier = 4, kind = "trophy", color = C(240, 214, 160), from = "บอส เสือคำ", enemy = "boss_tiger" },
+-	t_general = { name = "ตราแม่ทัพอังวะ", tier = 5, kind = "trophy", color = C(214, 72, 54), from = "บอส แม่ทัพอังวะ", enemy = "boss_general" },
+-	t_spirit = { name = "ดวงวิญญาณหลวง", tier = 5, kind = "trophy", color = C(160, 124, 255), from = "บอส ผีหลวงเฝ้ากรุ", enemy = "boss_spirit" },
+-	t_giant = { name = "หัวใจยักษ์นาคา", tier = 6, kind = "trophy", color = C(73, 232, 160), from = "บอส ยักษ์ถ้ำนาคา", enemy = "boss_giant" },
+-	herb = { name = "สมุนไพร", tier = 1, color = C(120, 200, 80), from = "ริมป่านอกเมือง" },
+-	-- heal = ฟื้นเลือดกี่ส่วนของเลือดเต็ม (0.4 = 40%)
+-	meal = { name = "ข้าวห่อใบบัว", tier = 1, color = C(240, 226, 180), heal = 0.4, from = "ร้านยายจัน" },
+-	turtle = { name = "เต่านา", tier = 1, color = C(110, 140, 70), use = "ปล่อยแม่น้ำ", from = "ร้านยายจัน เอาไปปล่อยที่ริมน้ำได้บุญ" },
+-	tonic = { name = "ยาหม้อ", tier = 1, color = C(150, 84, 48), heal = 1, from = "ร้านยายจัน" },
+-}
+-G.itemOrder = { "meal", "tonic", "turtle", "copper", "coal", "tin", "iron", "lead", "silver", "gold", "quartz", "ruby", "emerald", "topaz", "namphi", "leklai", "star", "wood", "leather", "cord", "powder", "lacquer", "soul", "t_tiger", "t_general", "t_spirit", "t_giant", "herb" }
+-
+--- ร้านยายจันที่ตลาด: buy = ราคาซื้อ, sell = ราคาขายต่อชิ้น (หน่วยพดด้วง)
+-G.shopNpc = "market"
+-G.shop = {
+-	{ id = "meal", buy = 12 }, { id = "tonic", buy = 35 }, { id = "turtle", buy = 25 },
+-	{ id = "wood", buy = 6, sell = 2 }, { id = "leather", buy = 9, sell = 3 }, { id = "cord", buy = 14, sell = 4 }, { id = "powder", buy = 16, sell = 5 }, { id = "lacquer", buy = 30, sell = 9 },
+-	{ id = "copper", buy = 18, sell = 5 }, { id = "coal", buy = 14, sell = 4 }, { id = "tin", buy = 28, sell = 8 }, { id = "iron", buy = 30, sell = 8 }, { id = "lead", sell = 9 },
+-	{ id = "silver", sell = 18 }, { id = "gold", sell = 25 }, { id = "quartz", sell = 20 }, { id = "ruby", sell = 45 }, { id = "emerald", sell = 45 }, { id = "topaz", sell = 45 }, { id = "namphi", sell = 60 }, { id = "leklai", sell = 80 }, { id = "herb", sell = 4 },
+-	{ id = "t_tiger", sell = 120 }, { id = "t_general", sell = 300 }, { id = "t_spirit", sell = 320 }, { id = "t_giant", sell = 600 }, -- ของจากบอส
+-}
+-G.USE_COOLDOWN = 6
+-
+--- damage = แรงต่อครั้ง, speed = ความเร็วท่า (1 ปกติ), range = ระยะตี, style = ชุดท่าใน Moves.lua, cost = ของที่ใช้ตี
+--- fx = สีเส้นฟัน, effect = ผลพิเศษ (slow ช้าลง, burn ไหม้, chain สายฟ้าต่อตัว, drain ดูดเลือด, veil ตีแล้วโดนตียากขึ้น)
+--- gun = { range ระยะยิง, reload วินาทีบรรจุ, shots นัดต่อการบรรจุ }   รูปร่างอาวุธอยู่ใน tools/weapons.py
+-G.weapons = {
+-	machete = { name = "มีดพร้า", tier = 1, damage = 12, range = 8, speed = 1.05, color = C(150, 150, 150) },
+-	spear = { name = "หอก", tier = 1, damage = 16, range = 12, speed = 1, style = "pole", color = C(200, 205, 210), cost = { wood = 4, copper = 3 } },
+-	copper_sword = { name = "ดาบทองแดง", tier = 1, damage = 20, range = 9, speed = 1, color = C(200, 116, 58), cost = { copper = 7, wood = 2, leather = 1 } },
+-	bronze_sword = { name = "ดาบสำริด", tier = 2, damage = 27, range = 9, speed = 1, color = C(176, 141, 68), cost = { copper = 8, tin = 4, coal = 3, wood = 2 } },
+-	twin_axes = { name = "ขวานคู่", tier = 2, damage = 25, range = 8.5, speed = 0.92, style = "axe", color = C(160, 150, 140), cost = { iron = 6, copper = 4, coal = 3, wood = 4, leather = 2 } },
+-	iron_sword = { name = "ดาบเหล็ก", tier = 2, damage = 34, range = 9.5, speed = 1, color = C(205, 210, 216), cost = { iron = 9, coal = 5, wood = 2, leather = 2 } },
+-	staff = { name = "ไม้เท้าอาคม", tier = 2, damage = 28, range = 11, speed = 1, style = "pole", color = C(255, 214, 110), fx = C(255, 226, 130), cost = { wood = 6, copper = 5, silver = 1, cord = 2 } },
+-	twin = { name = "ดาบคู่", tier = 3, damage = 32, range = 9, speed = 1.05, style = "twin", color = C(205, 210, 216), cost = { iron = 10, tin = 4, coal = 6, cord = 3, leather = 2 } },
+-	glaive = { name = "ง้าว", tier = 3, damage = 46, range = 14, speed = 0.95, style = "pole", color = C(215, 220, 226), cost = { iron = 12, copper = 6, coal = 6, wood = 5, cord = 2 } },
+-	matchlock = { name = "ปืนคาบชุด", tier = 3, damage = 78, speed = 1, range = 9, style = "rifle", gun = { range = 150, reload = 2.4, shots = 1 }, color = C(120, 96, 70), cost = { iron = 10, lead = 5, coal = 4, wood = 6, powder = 5 } },
+-	long_hilt = { name = "ดาบด้ามยาว", tier = 4, damage = 64, range = 11.5, speed = 0.98, style = "great", color = C(214, 220, 230), cost = { iron = 14, silver = 5, coal = 8, cord = 4, lacquer = 2 } },
+-	flintlock = { name = "ปืนคาบศิลา", tier = 4, damage = 112, speed = 1, range = 9, style = "rifle", gun = { range = 190, reload = 2, shots = 1 }, color = C(150, 112, 72), cost = { iron = 14, lead = 8, silver = 4, wood = 6, powder = 8 } },
+-	twin_pistols = { name = "ปืนพกคู่", tier = 4, damage = 46, speed = 1, range = 9, style = "pistol", gun = { range = 100, reload = 1.5, shots = 4 }, color = C(170, 130, 80), cost = { iron = 12, lead = 8, silver = 5, wood = 4, powder = 10 } },
+-	gold_sword = { name = "ดาบทองคำ", tier = 5, damage = 76, range = 10, speed = 1.08, color = C(255, 201, 60), fx = C(255, 214, 110), cost = { iron = 12, gold = 10, ruby = 2, topaz = 3, coal = 10, lacquer = 3 } },
+-	fa_fuen = { name = "ดาบฟ้าฟื้น", tier = 5, damage = 82, range = 10.5, speed = 1.1, color = C(150, 190, 255), fx = C(150, 200, 255), effect = "chain", cost = { namphi = 6, silver = 6, quartz = 4, soul = 8, leklai = 3, lacquer = 3, t_tiger = 1 } },
+-}
+-G.weaponOrder = { "spear", "copper_sword", "bronze_sword", "twin_axes", "iron_sword", "staff", "twin", "glaive", "matchlock", "long_hilt", "flintlock", "twin_pistols", "gold_sword", "fa_fuen" }
+-G.effects = { slow = "ศัตรูช้าลง", burn = "ไฟไหม้ต่อเนื่อง", chain = "สายฟ้าต่อตัว", drain = "ดูดเลือดคืน", veil = "ตีโดนแล้วเบาแรงศัตรู" }
+-
+--- ชุดพิเศษ: hp เลือดเพิ่ม, guard ลดความเสียหาย (0.2 = 20%), stamina ความอึดเพิ่ม, power แรงตีเพิ่ม (0.15 = 15%)  รูปทรงอยู่ใน Armor.lua
+-G.armors = {
+-	tiger = { name = "ชุดเสือดำ", tier = 3, hp = 40, guard = 0.08, stamina = 15, power = 0.06, color = C(214, 140, 50), quest = "set_tiger", about = "หนังเสือและเกราะหนังของขุนโจร เบาและคล่องตัว" },
+-	samurai = { name = "ชุดอาสาญี่ปุ่น", tier = 4, hp = 65, guard = 0.12, stamina = 20, power = 0.08, color = C(150, 40, 44), quest = "set_samurai", about = "เกราะแผ่นร้อยเชือกของกรมอาสาญี่ปุ่นในกรุงศรีฯ" },
+-	naga = { name = "ชุดเกล็ดนาค", tier = 5, hp = 105, guard = 0.16, stamina = 30, power = 0.1, color = C(48, 178, 128), quest = "set_naga", about = "เกราะเกล็ดมรกตจากถ้ำนาคา หงอนทองบนบ่า" },
+-	spirit = { name = "ชุดอาคมผีหลวง", tier = 5, hp = 75, guard = 0.1, stamina = 65, power = 0.18, color = C(150, 116, 255), quest = "set_spirit", about = "ผ้ายันต์และเกราะกระดูก แรงตีสูงแต่กันได้น้อย" },
+-	war = { name = "ชุดออกรบ", tier = 5, hp = 150, guard = 0.22, stamina = 45, power = 0.15, color = C(196, 204, 214), quest = "set_war", about = "เกราะเหล็กสลักลายกนกของยอดนักรบอยุธยา" },
+-	royal = { name = "ชุดจอมทัพทองคำ", tier = 6, hp = 210, guard = 0.28, stamina = 65, power = 0.22, color = C(255, 201, 60), quest = "set_royal", about = "เกราะทองลงยาของจอมทัพ มีชุดเดียวต่อหนึ่งวีรชน" },
+-}
+-G.armorOrder = { "tiger", "samurai", "naga", "spirit", "war", "royal" }
+-G.STAMINA = 100 -- ความอึดพื้นฐาน ใช้กับการหลบและฟันหนัก
+-
+--- drops = { ของ, โอกาส 0-1, จำนวน }   arms = อาวุธที่ถือ (สุ่มหนึ่งอย่าง)   wind = วินาทีที่ง้างก่อนตี ให้ผู้เล่นหลบทัน
+-G.enemies = {
+-	burma = { name = "กองโจรพม่า", hp = 85, damage = 9, speed = 14, money = 12, xp = 18, shirt = C(170, 45, 38), pants = C(70, 50, 36), wrap = C(240, 232, 214), arms = { "iron_sword", "machete", "spear" }, drops = { { "powder", 0.45, 1 }, { "wood", 0.3, 1 }, { "leather", 0.25, 1 }, { "iron", 0.15, 1 } } },
+-	khmer = { name = "กองโจรขเมร", hp = 105, damage = 11, speed = 13, money = 15, xp = 22, shirt = C(45, 90, 138), pants = C(52, 60, 44), wrap = C(180, 40, 40), arms = { "twin_axes", "spear", "bronze_sword" }, drops = { { "cord", 0.4, 1 }, { "wood", 0.3, 1 }, { "leather", 0.3, 1 }, { "tin", 0.2, 1 } } },
+-	lao = { name = "กองโจรลาว", hp = 72, damage = 8, speed = 15, money = 11, xp = 16, shirt = C(217, 162, 51), pants = C(84, 48, 90), wrap = C(84, 48, 90), arms = { "machete", "copper_sword", "twin" }, drops = { { "leather", 0.45, 1 }, { "wood", 0.35, 1 }, { "coal", 0.2, 1 } } },
+-	croc = { name = "จระเข้", beast = true, hp = 190, damage = 16, speed = 13, money = 22, xp = 34, wind = 0.55, drops = { { "leather", 0.9, 1 }, { "leather", 0.35, 1 } } },
+-	cave = { name = "โจรเฝ้าถ้ำ", hp = 160, damage = 14, speed = 14, money = 26, xp = 36, shirt = C(48, 44, 42), pants = C(34, 30, 28), wrap = C(120, 30, 26), arms = { "iron_sword", "glaive", "twin_axes" }, drops = { { "gold", 0.3, 1 }, { "cord", 0.3, 1 }, { "lead", 0.4, 2 }, { "lacquer", 0.12, 1 } } },
+-	naga = { name = "ทหารผีเฝ้าถ้ำนาคา", hp = 320, damage = 22, speed = 14, money = 45, xp = 70, shirt = C(34, 84, 70), pants = C(28, 44, 46), wrap = C(214, 166, 54), skin = C(120, 176, 156), arms = { "glaive", "long_hilt", "twin" }, drops = { { "soul", 0.5, 1 }, { "quartz", 0.35, 1 }, { "emerald", 0.12, 1 }, { "namphi", 0.12, 1 } } },
+-	krasue = { name = "กระสือ", ghost = true, hp = 90, damage = 10, speed = 17, money = 24, xp = 32, drops = { { "soul", 0.7, 1 } } },
+-	krahang = { name = "กระหัง", ghost = true, hp = 110, damage = 11, speed = 18, money = 26, xp = 36, drops = { { "soul", 0.7, 1 } } },
+-	tani = { name = "ผีตานี", ghost = true, hp = 125, damage = 12, speed = 13, money = 28, xp = 40, drops = { { "soul", 0.8, 1 } } },
+-	takian = { name = "นางตะเคียน", ghost = true, hp = 160, damage = 14, speed = 13, money = 34, xp = 48, drops = { { "soul", 0.9, 1 }, { "wood", 1, 2 } } },
+-	pret = { name = "เปรต", ghost = true, hp = 280, damage = 20, speed = 11, money = 60, xp = 90, wind = 0.7, drops = { { "soul", 1, 2 } } },
+-	-- บอส: model = ชื่อไฟล์ใน models/bosses (ถ้าไม่มีไฟล์จะใช้ร่างชั่วคราว)  moves = ท่าที่ใช้  back = วินาทีที่เกิดใหม่
+-	boss_tiger = { name = "เสือคำ", title = "หัวหน้ากองโจรลาว", boss = true, level = 5, hp = 2600, damage = 20, speed = 19, money = 220, xp = 320, scale = 1.35, shirt = C(196, 118, 40), pants = C(40, 30, 28), wrap = C(24, 20, 20), arms = { "twin_axes" }, moves = { "swing", "charge", "spin" }, back = 240, drops = { { "t_tiger", 1, 1 }, { "leather", 1, 4 }, { "cord", 1, 2 } } },
+-	boss_general = { name = "แม่ทัพอังวะ", title = "ผู้คุมทัพล้อมกรุง", boss = true, level = 10, hp = 7000, damage = 32, speed = 16, money = 520, xp = 800, scale = 1.5, shirt = C(150, 30, 28), pants = C(52, 34, 30), wrap = C(224, 176, 64), arms = { "glaive" }, moves = { "swing", "slam", "charge", "call" }, calls = "burma", back = 420, drops = { { "t_general", 1, 1 }, { "powder", 1, 6 }, { "gold", 1, 3 }, { "lacquer", 1, 2 } } },
+-	boss_spirit = { name = "ผีหลวงเฝ้ากรุ", title = "ออกเฉพาะกลางคืน", boss = true, night = true, level = 11, hp = 8000, damage = 34, speed = 18, money = 560, xp = 950, scale = 1.6, shirt = C(58, 44, 92), pants = C(34, 28, 56), wrap = C(150, 116, 255), skin = C(168, 156, 206), arms = { "long_hilt" }, moves = { "swing", "blink", "orbs", "slam" }, back = 420, drops = { { "t_spirit", 1, 1 }, { "soul", 1, 6 }, { "silver", 1, 4 } } },
+-	boss_giant = { name = "ยักษ์ถ้ำนาคา", title = "ผู้เฝ้าบัลลังก์นาค", boss = true, level = 15, hp = 16000, damage = 46, speed = 15, money = 1200, xp = 1900, scale = 2.8, shirt = C(30, 92, 74), pants = C(120, 34, 36), wrap = C(240, 186, 60), skin = C(66, 140, 104), arms = { "long_hilt" }, moves = { "swing", "slam", "rocks", "charge", "call" }, calls = "naga", back = 600, drops = { { "t_giant", 1, 1 }, { "star", 0.35, 1 }, { "leklai", 1, 2 }, { "ruby", 1, 2 } } },
+-}
+-
+--- อาวุธที่มีแต่ศัตรูถือ (model = ยืมรูปจากอาวุธอื่น, style = ชุดท่า)
+-G.foeArms = {
+-	foe_axe = { style = "pole", reach = 9.5 }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
+-	foe_jade_sword = { fx = C(120, 255, 200) }, foe_bow = { style = "bow", fx = C(90, 240, 180) }, foe_pike = { model = "spear", reach = 8.5 }, foe_halberd = { model = "glaive", reach = 9 },
+-}
+--- แบบย่อยของศัตรูแต่ละกลุ่ม: art = หน้าตาใน FoeArt, w = โอกาสออก (มากกว่า = บ่อยกว่า), hp damage money xp = คูณจากค่าของกลุ่ม
+--- lead = หัวหน้า ค่ายละหนึ่งคน (เกิดใหม่ช้ากว่า มีท่าทุบพื้น)  guard = โล่กันฟันเบาจากด้านหน้าได้ครึ่งหนึ่ง  shoot = ระยะยิง  extra = ของที่ดรอปเพิ่ม
+-local LEAD = { lead = true, w = 0, hp = 2.6, damage = 1.35, money = 3, xp = 2.5, scale = 1.14 }
+-local function lead(t) for k, v in pairs(LEAD) do if t[k] == nil then t[k] = v end end; return t end
+-G.forms = {
+-	burma = {
+-		{ art = "e1", name = "พลดาบพม่า", arm = "iron_sword", w = 3 },
+-		{ art = "e2", name = "พลหอกพม่า", arm = "spear", w = 3, hp = 0.9, damage = 1.1 },
+-		lead { art = "e3", name = "หัวหน้าโจรพม่า", arm = "glaive", extra = { { "powder", 0.8, 2 }, { "iron", 0.6, 2 } } },
+-	},
+-	khmer = {
+-		{ art = "e4", name = "พลขวานคู่ขเมร", arm = "twin_axes", w = 3, damage = 1.1, hp = 0.9 },
+-		{ art = "e5", name = "พลโล่ขเมร", arm = "foe_pike", w = 3, hp = 1.1, damage = 0.9, speed = 0.92, guard = true },
+-		lead { art = "e6", name = "หัวหน้าโจรขเมร", arm = "foe_axe", extra = { { "cord", 0.8, 2 }, { "tin", 0.7, 2 } } },
+-	},
+-	lao = {
+-		{ art = "e7", name = "พลพร้าลาว", arm = "machete", w = 3 },
+-		{ art = "e8", name = "ดาบคู่ลาว", arm = "twin", w = 3, damage = 1.15, speed = 1.05, hp = 0.95 },
+-		lead { art = "e9", name = "หัวหน้าโจรลาว", arm = "glaive", extra = { { "leather", 0.9, 2 }, { "coal", 0.7, 2 } } },
+-	},
+-	cave = {
+-		{ art = "e10", name = "โจรเฝ้าถ้ำ", arm = "iron_sword", w = 3 },
+-		{ art = "e11", name = "โจรถ้ำขวานคู่", arm = "twin_axes", w = 2, hp = 1.15, damage = 1.1, speed = 0.95 },
+-		lead { art = "e12", name = "หัวหน้าโจรถ้ำ", arm = "foe_halberd", extra = { { "gold", 0.8, 1 }, { "lacquer", 0.4, 1 } } },
+-	},
+-	naga = {
+-		{ art = "e13", name = "ผีนาคาถือหอก", arm = "foe_jade_spear", w = 3, scale = 1.08 },
+-		{ art = "e14", name = "ผีนาคาดาบโล่", arm = "foe_jade_sword", w = 3, scale = 1.08, damage = 0.9, guard = true },
+-		{ art = "e15", name = "ผีนาคาธนู", arm = "foe_bow", w = 2, scale = 1.04, hp = 0.7, damage = 0.8, shoot = 42 },
+-		lead { art = "e16", name = "แม่ทัพผีนาคา", arm = "foe_trident", scale = 1.24, extra = { { "emerald", 0.5, 1 }, { "namphi", 0.4, 1 }, { "soul", 1, 1 } } },
+-	},
+-	krasue = { { art = "x1", name = "กระสือสาว", w = 3 }, { art = "x2", name = "กระสือเฒ่า", w = 1, hp = 1.5, damage = 1.25, money = 1.5, xp = 1.5, extra = { { "soul", 0.5, 1 } } } },
+-	krahang = { { art = "x3", name = "กระหัง", w = 1 } },
+-	tani = { { art = "x4", name = "ผีตานี", w = 3 }, { art = "x5", name = "นางพญาตานี", w = 1, hp = 1.8, damage = 1.3, money = 2, xp = 1.8, scale = 1.12, extra = { { "soul", 0.8, 1 } } } },
+-	takian = { { art = "x6", name = "นางตะเคียน", w = 1 } },
+-	pret = { { art = "x7", name = "เปรต", w = 3 }, { art = "x8", name = "เปรตไฟ", w = 1, hp = 1.4, damage = 1.25, money = 1.6, xp = 1.5, extra = { { "coal", 0.6, 2 }, { "soul", 0.6, 1 } } } },
+-}
+-
+--- สัตว์ขี่: ปกติเดิน กดค้าง Shift เพื่อวิ่ง (speed = ความเร็วตอนวิ่ง) แรงหมดแล้วเดินได้อย่างเดียวจนกว่าจะพักถึง ready (ช้างเดินอย่างเดียว ไม่ใช้แรง)
+-G.MOUNT_WALK = 16
+-G.RUN = 1.6 -- กด Shift วิ่ง: เร็วกว่าเดินกี่เท่า
+-G.mountStamina = { max = 100, run = 7, walk = 9, rest = 17, ready = 40 } -- ลดต่อวินาทีตอนวิ่ง / ฟื้นตอนเดิน / ฟื้นตอนหยุดหรือลงจากหลัง
+-G.mounts = {
+-	Horse = { name = "ม้า", speed = 46, jump = 58, lift = 5.2 },
+-	WarHorse = { name = "ม้าศึก", family = "Horse", speed = 49.2, jump = 60.9, stam = 1.15, lift = 5.2 },
+-	-- แบบทั้งหมดอยู่ใน tools/animals.py; family = ชนิดที่เควสและระบบอื่นมองเห็น
+-	Horse3 = { name = "ม้าขาวอานหนัง", family = "Horse", speed = 47.4, jump = 58, stam = 1.05, lift = 5.2 },
+-	Horse4 = { name = "ม้าขุนนาง", family = "Horse", speed = 49.7, jump = 60.9, stam = 1.2, lift = 5.2 },
+-	Horse5 = { name = "ม้าสีหมอก", family = "Horse", speed = 48.3, jump = 58, stam = 1.15, lift = 5.2 },
+-	Horse6 = { name = "ม้าทองชาวบ้าน", family = "Horse", speed = 47.4, jump = 58, stam = 1.1, lift = 5.2 },
+-	Horse7 = { name = "ม้าด่าง", family = "Horse", speed = 46.9, jump = 58, stam = 1.05, lift = 5.25 },
+-	Horse8 = { name = "ม้าเกราะเหล็ก", family = "Horse", speed = 48.8, jump = 58, stam = 1.35, lift = 5.2 },
+-	Horse9 = { name = "ม้าบรรทุก", family = "Horse", speed = 46, jump = 58, stam = 1.2, lift = 6.05 },
+-	Horse10 = { name = "ม้าซามูไร", family = "Horse", speed = 49.7, jump = 62.6, stam = 1.15, lift = 5.2 },
+-	Horse11 = { name = "ม้าหมอผี", family = "Horse", speed = 50.6, jump = 60.9, stam = 1.15, lift = 5.2 },
+-	Horse12 = { name = "ม้าทรงหลวง", family = "Horse", speed = 51.5, jump = 62.6, stam = 1.3, lift = 5.2 },
+-	Horse13 = { name = "ม้าแกลบ", family = "Horse", speed = 46, jump = 58, stam = 1.05, lift = 4 },
+-	Horse14 = { name = "ม้านิลมังกร", family = "Horse", speed = 50.6, jump = 63.8, stam = 1.25, lift = 5.2 },
+-	Elephant1 = { name = "ช้างบ้าน", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.55 },
+-	Elephant2 = { name = "ช้างศึก", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
+-	Elephant3 = { name = "ช้างเผือกหลวง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
+-	Elephant4 = { name = "ช้างลากซุง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.2 },
+-	Elephant5 = { name = "ช้างเกราะเหล็ก", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 12.05 },
+-	Elephant6 = { name = "ช้างเอราวัณ", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
+-	Elephant7 = { name = "ลูกช้าง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 6.3 },
+-	Elephant8 = { name = "ช้างอาคม", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.7 },
+-	Buffalo1 = { name = "ควายนา", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.8 },
+-	Buffalo2 = { name = "ควายเผือก", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
+-	Buffalo3 = { name = "ควายไถนา", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.7 },
+-	Buffalo4 = { name = "ควายธนู", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.85 },
+-	Buffalo5 = { name = "ควายศึก", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
+-	Buffalo6 = { name = "ควายป่า", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.9 },
+-	Buffalo7 = { name = "ควายแข่ง", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
+-	Buffalo8 = { name = "ทรพี", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
+-}
+-G.vehicles = {
+-	Boat = { name = "เรือพาย", speed = 38, turn = 1.5, water = true, length = 12 },
+-	BigBoat = { name = "เรือสำเภา", speed = 46, turn = 0.9, water = true, length = 22 },
+-	Carriage = { name = "รถม้า", speed = 42, turn = 1.5, length = 15 },
+-	Cart = { name = "เกวียน", speed = 20, turn = 1.2, length = 12 },
+-}
+-
+--- kind: talk = ไปหา NPC, collect = เก็บของมาส่ง, kill = กำจัด (target "ghost" = ผีทุกชนิด), cannon = ยิงเป้า, ride = ขี่สัตว์
+-G.quests = {
+-	{ id = "rice", npc = "market", title = "ข้าวห่อถึงป้อมเพชร", kind = "talk", target = "fort", count = 1,
+-		offer = "ทหารที่ป้อมเพชรยังไม่ได้กินข้าวกันเลย ช่วยเอาข้าวห่อไปให้ขุนศรปืนไฟที่ปลายเกาะทิศใต้หน่อยสิ", finish = "ข้าวห่อจากยายจันนี่เอง กำลังหิวพอดี ขอบใจมาก!", reward = { money = 40, xp = 40, merit = 2 } },
+-	{ id = "blade", npc = "smith", title = "ดาบเล่มแรก", kind = "collect", items = { copper = 5 },
+-		offer = "มีดพร้านั่นสู้ใครไม่ได้หรอก ขี่ม้าออกประตูเหนือไปถ้ำลพบุรี ขุดแร่ทองแดงมา 5 ก้อน ข้าจะตีดาบให้", finish = "แร่เนื้อดี! เอ้า ดาบทองแดงของเอ็ง", reward = { xp = 80, weapon = "copper_sword" } },
+-	{ id = "burma", npc = "palace", title = "ปราบกองโจรพม่า", kind = "kill", target = "burma", count = 5,
+-		offer = "กองโจรพม่าตั้งค่ายอยู่นอกเมืองทางตะวันตก ปล้นชาวบ้านมาหลายวันแล้ว จงไปปราบมา 5 คน", finish = "ฝีมือสมคำร่ำลือ วังหลวงจะจดจำความชอบนี้ไว้", reward = { money = 150, xp = 130 } },
+-	{ id = "learn_white", npc = "monk", title = "ศิษย์สายขาว", kind = "collect", items = { herb = 5 }, path = "white",
+-		offer = "อาคมสายขาวมีไว้ปกป้องผู้คน จงเก็บสมุนไพรมา 5 ต้นเพื่อทำยาให้ชาวบ้าน แล้วอาตมาจะรับเป็นศิษย์", finish = "ใจเจ้ามีเมตตา จากนี้เจ้าคือศิษย์สายขาว", reward = { xp = 120, merit = 10 } },
+-	{ id = "cannon", npc = "fort", title = "ฝึกยิงปืนใหญ่", kind = "cannon", count = 3,
+-		offer = "อยากลองปืนใหญ่ไหม แพเป้าลอยอยู่ในแม่น้ำ ยิงให้โดน 3 ครั้ง", finish = "แม่นดี! ข้าศึกเห็นคงไม่กล้าเข้าใกล้", reward = { money = 100, xp = 90 } },
+-	{ id = "japan_iron", npc = "japan", title = "เหล็กของช่างดาบ", kind = "collect", items = { iron = 6 },
+-		offer = "ดาบดีต้องเริ่มจากเหล็กดี ในถ้ำลพบุรีห้องลึกมีแร่เหล็ก นำมา 6 ก้อน ข้าจะตีดาบคู่ให้", finish = "เหล็กนี้มีวิญญาณ... รับดาบคู่ไป ใช้ให้คู่ควร", reward = { xp = 160, weapon = "twin" } },
+-	{ id = "dutch_goods", npc = "dutch", title = "ผ้าแพรถึงตลาด", kind = "talk", target = "market", count = 1,
+-		offer = "ผ้าแพรมัดนี้ลูกค้าคือยายจันที่ตลาดกลางเมือง ใช้เรือหรือรถม้าไปส่งให้ที เรามีค่าจ้าง", finish = "ผ้าแพรมาแล้ว สวยจริง ๆ ฝากขอบใจพ่อค้าฮอลันดาด้วยนะ", reward = { money = 120, xp = 70 } },
+-	{ id = "cast", npc = "portugal", title = "หล่อปืนใหญ่", kind = "collect", items = { copper = 3, tin = 3 },
+-		offer = "ปืนใหญ่สำริดต้องใช้ทองแดง 3 ก้อนกับดีบุก 3 ก้อน ดีบุกหาได้ที่ถ้ำบางสะพานทางตะวันตกเฉียงใต้", finish = "พอดีเลย ปืนกระบอกนี้จะตั้งชื่อตามท่าน!", reward = { money = 180, xp = 150 } },
+-	{ id = "ghosts", npc = "priest", title = "เสียงร้องยามค่ำ", kind = "kill", target = "ghost", count = 3,
+-		offer = "ทุกค่ำคืนมีเสียงร้องรอบหมู่บ้าน ชาวบ้านกลัวมาก ช่วยไล่ผีให้ได้ 3 ตนหลังตะวันตกดิน", finish = "คืนนี้คงหลับสบาย ขอพระเจ้าคุ้มครองท่าน", reward = { money = 180, xp = 140, merit = 6 } },
+-	{ id = "lao", npc = "lopburi", title = "ทางเหมืองปลอดภัย", kind = "kill", target = "lao", count = 5,
+-		offer = "กองโจรลาวตั้งค่ายข้างทางไปเหมือง คนงานไม่กล้าเดินทาง ช่วยปราบสัก 5 คน", finish = "ขุดแร่กันได้สบายใจแล้ว ขอบใจพ่อหนุ่มแม่สาวมาก", reward = { money = 130, xp = 110 } },
+-	{ id = "cave", npc = "bang", title = "ทวงคืนถ้ำทอง", kind = "kill", target = "cave", count = 4,
+-		offer = "ในถ้ำบางสะพานมีทอง แต่โจรยึดห้องลึกไว้ ปราบมันสัก 4 คน แล้วเราแบ่งทองกัน", finish = "ทองส่วนของเอ็ง เอาไปตีดาบงาม ๆ เถอะ", reward = { money = 200, xp = 220, item = { gold = 4 } } },
+-	{ id = "elephant", npc = "mahout", title = "ขึ้นหลังช้าง", kind = "ride", target = "Elephant", count = 1,
+-		offer = "ช้างฉลาดกว่าคนอีกนะ ลองขึ้นขี่ช้างในเพนียดดูสักเชือกสิ", finish = "ช้างยอมให้ขี่ แสดงว่าใจเอ็งใช้ได้", reward = { money = 60, xp = 50 } },
+-	{ id = "khmer", npc = "north", title = "โจรที่โบราณสถาน", kind = "kill", target = "khmer", count = 5,
+-		offer = "กองโจรขเมรซ่องสุมอยู่เหนือโบราณสถานฝั่งตะวันออก ช่วยปราบ 5 คนที", finish = "ชาวบ้านฝั่งเหนือเป็นหนี้บุญคุณเอ็งแล้ว", reward = { money = 150, xp = 130 } },
+-	{ id = "learn_dark", npc = "shaman", title = "ศิษย์สายดำ", kind = "kill", target = "ghost", count = 3, path = "dark", night = true,
+-		offer = "เหอะ ๆ กล้ามาถึงป่าช้ายามค่ำ... ไปสยบผีมา 3 ตน ให้ข้าเห็นว่าเอ็งไม่กลัวมัน แล้วข้าจะสอนสายดำให้", finish = "ดี... วิญญาณพวกนั้นจำกลิ่นเอ็งได้แล้ว จากนี้เอ็งคือศิษย์สายดำ", reward = { xp = 120, karma = 10 } },
+-	-- เควสชุดพิเศษ: kind = multi มีหลายงานในเควสเดียว  level = เลเวลขั้นต่ำ  after = ต้องผ่านเควสนี้ก่อน
+-	{ id = "set_tiger", npc = "lopburi", title = "ล่าเสือคำ", kind = "multi", level = 4, after = "lao", tasks = { { kind = "kill", target = "lao", count = 8 }, { kind = "kill", target = "boss_tiger", count = 1 }, { kind = "item", id = "leather", count = 6 } },
+-		offer = "หัวหน้ากองโจรลาวชื่อเสือคำ ซ่อนตัวที่ผาเสือดำทางตะวันออกของค่าย ใครล้มมันได้ ข้าจะเย็บหนังเสือของมันเป็นเกราะให้", finish = "เสือคำสิ้นชื่อแล้ว! ชุดเสือดำนี้เป็นของเอ็ง", reward = { armor = "tiger", money = 150, xp = 220 } },
+-	{ id = "set_samurai", npc = "japan", title = "เกราะอาสาญี่ปุ่น", kind = "multi", level = 7, after = "japan_iron", tasks = { { kind = "kill", target = "cave", count = 8 }, { kind = "item", id = "iron", count = 15 }, { kind = "item", id = "silver", count = 6 }, { kind = "item", id = "cord", count = 6 }, { kind = "item", id = "lacquer", count = 3 } },
+-		offer = "กรมอาสาของเราเคยสวมเกราะร้อยเชือกออกรบเคียงทหารสยาม หากเจ้าพิสูจน์ฝีมือในถ้ำบางสะพานและหาวัสดุมาครบ ข้าจะร้อยเกราะให้หนึ่งชุด", finish = "สมเป็นสหายร่วมรบ สวมมันด้วยเกียรติ", reward = { armor = "samurai", money = 250, xp = 380 } },
+-	{ id = "set_naga", npc = "bang", title = "เกล็ดนาคในถ้ำลึก", kind = "multi", level = 9, after = "cave", tasks = { { kind = "kill", target = "naga", count = 10 }, { kind = "item", id = "emerald", count = 6 }, { kind = "item", id = "quartz", count = 8 }, { kind = "item", id = "namphi", count = 3 } },
+-		offer = "ทางตะวันออกเฉียงใต้มีถ้ำนาคา ลึกและงามกว่าที่นี่มาก แต่มีทหารผีเฝ้าอยู่ เอามรกตกับผลึกมาให้ข้า ข้ารู้วิธีเรียงมันเป็นเกราะเกล็ดนาค", finish = "งามเหลือเกิน เกล็ดทุกแผ่นมีแสงของนาค", reward = { armor = "naga", money = 400, xp = 600 } },
+-	{ id = "set_spirit", npc = "shaman", title = "สยบผีหลวง", kind = "multi", level = 10, after = "learn_dark", tasks = { { kind = "kill", target = "ghost", count = 15 }, { kind = "kill", target = "boss_spirit", count = 1 }, { kind = "item", id = "soul", count = 12 } },
+-		offer = "หลุมเก่าทางตะวันตกของป่าช้าฝังขุนนางที่ตายทั้งแค้น มันออกมาทุกคืน... สยบมันให้ได้ แล้วข้าจะลงอาคมชุดของมันให้เอ็งสวม", finish = "มันยอมเอ็งแล้ว... สวมชุดนี้แล้วแรงเอ็งจะไม่ใช่แรงคน", reward = { armor = "spirit", karma = 2, money = 400, xp = 700 } },
+-	{ id = "set_war", npc = "palace", title = "ยอดนักรบแห่งกรุงศรีฯ", kind = "multi", level = 12, after = "burma", tasks = { { kind = "kill", target = "burma", count = 20 }, { kind = "kill", target = "boss_general", count = 1 }, { kind = "item", id = "iron", count = 20 }, { kind = "item", id = "namphi", count = 8 }, { kind = "item", id = "gold", count = 6 }, { kind = "item", id = "leather", count = 10 } },
+-		offer = "ทัพหลวงพม่าตั้งอยู่หลังค่ายโจรทางตะวันตก แม่ทัพอังวะคุมเอง ผู้ใดตัดทัพนั้นได้และนำเหล็กน้ำพี้มาครบ ช่างหลวงจะตีชุดออกรบให้ ชุดนี้มีแต่ยอดนักรบเท่านั้นที่ได้สวม", finish = "กรุงศรีฯ รอดเพราะเจ้า! จงสวมชุดออกรบนี้ และยืนแถวหน้าของกองทัพ", reward = { armor = "war", money = 800, xp = 1200 } },
+-	{ id = "set_royal", npc = "palace", title = "จอมทัพทองคำ", kind = "multi", level = 16, after = "set_war", tasks = { { kind = "kill", target = "boss_tiger", count = 1 }, { kind = "kill", target = "boss_general", count = 1 }, { kind = "kill", target = "boss_spirit", count = 1 }, { kind = "kill", target = "boss_giant", count = 1 }, { kind = "item", id = "gold", count = 20 }, { kind = "item", id = "ruby", count = 6 }, { kind = "item", id = "star", count = 1 } },
+-		offer = "เหลือเพียงตำแหน่งเดียวในกรุงศรีฯ ที่ยังว่าง คือจอมทัพ จงปราบสี่จอมภัยแห่งแผ่นดิน รวมถึงยักษ์ในถ้ำนาคา แล้วกลับมารับเกราะทองคำ", finish = "ทั้งแผ่นดินรู้จักชื่อเจ้าแล้ว จอมทัพแห่งกรุงศรีอยุธยา!", reward = { armor = "royal", money = 2500, xp = 3000 } },
+-}
+-G.questById = {}
+-for _, q in ipairs(G.quests) do G.questById[q.id] = q end
+-
+-G.idle = {
+-	market = "ผักสด ปลาสด เลือกดูก่อนได้จ้ะ ท่าเรืออยู่ริมประตูน้ำ", smith = "มีแร่เมื่อไหร่ก็มาใช้เตาข้าง ๆ ข้าได้", palace = "เขตพระราชฐาน สำรวมด้วย",
+-	monk = "ทำดีไว้เถิดโยม", fort = "ปืนทุกกระบอกพร้อมยิงเสมอ", japan = "ดาบคือใจของผู้ถือ", dutch = "สินค้าจากบาตาเวียเพิ่งขึ้นท่า", portugal = "ระวังน้ำโลหะร้อน ๆ ด้วย",
+-	priest = "ขอให้เดินทางปลอดภัย", lopburi = "ถ้ำอยู่ทางเหนือ เดินตามทางไป", bang = "ถ้ำอยู่ตีนเขาทางตะวันตกเฉียงใต้", mahout = "ช้างวิ่งชนโจรกระเด็นเลยนะ", north = "ลมแม่น้ำเย็นดีนะวันนี้",
+-	shaman = "เงากำลังมองเอ็งอยู่...",
+-}
+--- เงินที่ได้แทน เมื่อรางวัลเควสเป็นอาวุธที่มีอยู่แล้ว
+-G.duplicateWeaponMoney = 120
+-G.MAX_QUESTS = 6
+--- งานย่อยของเควส multi: คืนจำนวนที่ทำแล้วของงานที่ i
+-function G.taskHave(q, i, active, items)
+-	local t = q.tasks[i]
+-	return t.kind == "item" and math.min(items[t.id] or 0, t.count) or math.min(type(active) == "table" and active[i] or 0, t.count)
+-end
+-G.pathNames = { white = "สายขาว", dark = "สายดำ" }
+-
+--- ม้าของนายม้า: ซื้อด้วยเงิน (price, level) หรือได้จากภารกิจ (quest = ทำเควสสำเร็จ, boss = เคยชนะบอส)
+--- ความเร็ว ความอึด (stam) และกระโดด แก้ที่ G.mounts
+-G.horses = {
+-	{ id = "Horse", name = "ม้าบ้าน", price = 0, note = "ตัวแรกฟรี", desc = "ม้าน้ำตาลเชื่อง ทุกคนมีติดตัว" },
+-	{ id = "Horse13", price = 250, desc = "ม้าไทยตัวเล็ก คล่องและกินน้อย" },
+-	{ id = "Horse9", price = 400, desc = "แบกของหนักได้ทั้งวัน ไม่เร็วแต่ทนมาก" },
+-	{ id = "Horse7", price = 600, desc = "ขาวแต้มน้ำตาล ผ้ารองอานลายสด" },
+-	{ id = "Horse3", price = 800, desc = "ขาวทั้งตัว อานหนังเย็บมือ" },
+-	{ id = "Horse6", price = 1000, desc = "ขนสีทอง แผงคอขาว ชาวบ้านชอบ" },
+-	{ id = "Horse5", price = 1500, level = 5, desc = "เทาลายจุด ตาฟ้า วิ่งทนกว่าม้าบ้าน" },
+-	{ id = "WarHorse", price = 2500, level = 8, desc = "ฝึกมาเพื่อออกศึก เร็วและไม่ตื่นเสียงปืน" },
+-	{ id = "Horse4", price = 3500, level = 10, desc = "เครื่องประดับทอง ม้าของขุนนาง" },
+-	{ id = "Horse10", quest = "set_samurai", note = "เควสหมู่บ้านญี่ปุ่น", desc = "เกราะญี่ปุ่นผูกเชือกคราม" },
+-	{ id = "Horse11", quest = "set_spirit", note = "เควสสยบผีหลวง", desc = "ม้าดำลงอาคม มีแสงเขียวตามตัว" },
+-	{ id = "Horse8", boss = "boss_general", note = "ชนะแม่ทัพอังวะ", desc = "เกราะเหล็กทั้งตัว อึดที่สุด" },
+-	{ id = "Horse14", boss = "boss_giant", note = "ชนะยักษ์ถ้ำนาคา", desc = "เกล็ดมังกร เขาทอง กระโดดสูงที่สุด" },
+-	{ id = "Horse12", quest = "set_royal", note = "เควสจอมทัพทองคำ", desc = "ม้าทรงเครื่องทอง เร็วที่สุด" },
+-}
+-G.horseById = {}
+-for _, h in ipairs(G.horses) do h.name = h.name or G.mounts[h.id].name; G.horseById[h.id] = h end
+-G.stableNpc = { stable = true, stable2 = true }
+-G.HORSE_TRY = 60 -- ลองขี่กี่วินาที
+-
+-function G.xpFor(level) return 60 + level * 45 end
+-function G.isNight(t) return t >= 18.5 or t < 5.5 end
+-return G
++-- ข้อมูลเกมทั้งหมดอยู่ไฟล์นี้: แร่ อาวุธ ศัตรู เควส ปรับตัวเลขและข้อความได้เลย
++local G = {}
++
++G.MONEY = "พดด้วง"
++local C = Color3.fromRGB
++-- ระดับความหายาก: name, สี, level = เลเวลที่ตีอาวุธระดับนั้นได้
++G.tiers = {
++	{ name = "ธรรมดา", color = C(196, 190, 180), level = 1 }, { name = "ดี", color = C(122, 200, 110), level = 3 }, { name = "หายาก", color = C(92, 164, 240), level = 5 },
++	{ name = "ยอดฝีมือ", color = C(190, 120, 245), level = 8 }, { name = "วิเศษ", color = C(255, 170, 60), level = 11 }, { name = "ตำนาน", color = C(255, 92, 78), level = 15 },
++}
++-- kind: ore = ขุดในถ้ำ, mat = วัสดุ (ซื้อที่ตลาด/โจรดรอป), trophy = ของจากบอส   from = ที่มาที่แสดงให้ผู้เล่นอ่าน
++G.items = {
++	copper = { name = "แร่ทองแดง", tier = 1, kind = "ore", color = C(200, 116, 58), from = "ถ้ำลพบุรี" },
++	coal = { name = "ถ่านหิน", tier = 1, kind = "ore", color = C(58, 56, 60), from = "ถ้ำลพบุรี" },
++	tin = { name = "แร่ดีบุก", tier = 1, kind = "ore", color = C(213, 219, 224), from = "ถ้ำบางสะพาน" },
++	iron = { name = "แร่เหล็ก", tier = 2, kind = "ore", color = C(160, 118, 96), from = "ถ้ำลพบุรี ห้องข้าง" },
++	lead = { name = "แร่ตะกั่ว", tier = 2, kind = "ore", color = C(127, 135, 151), from = "ถ้ำบางสะพาน" },
++	silver = { name = "แร่เงิน", tier = 3, kind = "ore", color = C(236, 242, 250), from = "ถ้ำลพบุรี ห้องในสุด" },
++	gold = { name = "แร่ทองคำ", tier = 3, kind = "ore", color = C(255, 201, 60), from = "ถ้ำบางสะพาน ห้องลึก" },
++	quartz = { name = "ผลึกแก้วขาว", tier = 3, kind = "ore", color = C(240, 226, 248), from = "ถ้ำนาคา" },
++	ruby = { name = "ทับทิม", tier = 4, kind = "ore", color = C(224, 38, 60), from = "ถ้ำบางสะพาน ห้องลึก และถ้ำนาคา" },
++	emerald = { name = "มรกต", tier = 4, kind = "ore", color = C(31, 191, 107), from = "ถ้ำนาคา ห้องผลึก" },
++	topaz = { name = "บุษราคัม", tier = 4, kind = "ore", color = C(255, 176, 32), from = "ถ้ำนาคา ห้องผลึก" },
++	namphi = { name = "เหล็กน้ำพี้", tier = 5, kind = "ore", color = C(93, 134, 200), from = "ถ้ำนาคา ริมทะเลสาบ" },
++	leklai = { name = "เหล็กไหล", tier = 5, kind = "ore", color = C(110, 70, 160), from = "ถ้ำนาคา ห้องบัลลังก์" },
++	star = { name = "สะเก็ดดาวตก", tier = 6, kind = "ore", color = C(159, 232, 255), from = "ถ้ำนาคา เกาะกลางทะเลสาบ" },
++	wood = { name = "ไม้เนื้อแข็ง", tier = 1, kind = "mat", color = C(134, 88, 52), from = "ร้านยายจัน หรือโจรดรอป" },
++	leather = { name = "หนังสัตว์", tier = 1, kind = "mat", color = C(156, 104, 66), from = "ร้านยายจัน หรือโจรดรอป" },
++	cord = { name = "เชือกไหมถัก", tier = 2, kind = "mat", color = C(178, 44, 48), from = "ร้านยายจัน หรือโจรดรอป" },
++	powder = { name = "ดินปืน", tier = 2, kind = "mat", color = C(70, 66, 62), from = "ร้านยายจัน หรือโจรพม่าดรอป" },
++	lacquer = { name = "น้ำรักปิดทอง", tier = 3, kind = "mat", color = C(168, 72, 30), from = "ร้านยายจัน" },
++	soul = { name = "เศษวิญญาณ", tier = 3, kind = "mat", color = C(150, 255, 200), from = "ผีตอนกลางคืน หรือทหารผีในถ้ำนาคา", enemy = "ghost" },
++	t_tiger = { name = "เขี้ยวเสือสมิง", tier = 4, kind = "trophy", color = C(240, 214, 160), from = "บอส เสือคำ", enemy = "boss_tiger" },
++	t_general = { name = "ตราแม่ทัพอังวะ", tier = 5, kind = "trophy", color = C(214, 72, 54), from = "บอส แม่ทัพอังวะ", enemy = "boss_general" },
++	t_spirit = { name = "ดวงวิญญาณหลวง", tier = 5, kind = "trophy", color = C(160, 124, 255), from = "บอส ผีหลวงเฝ้ากรุ", enemy = "boss_spirit" },
++	t_giant = { name = "หัวใจยักษ์นาคา", tier = 6, kind = "trophy", color = C(73, 232, 160), from = "บอส ยักษ์ถ้ำนาคา", enemy = "boss_giant" },
++	herb = { name = "สมุนไพร", tier = 1, color = C(120, 200, 80), from = "ริมป่านอกเมือง" },
++	-- heal = ฟื้นเลือดกี่ส่วนของเลือดเต็ม (0.4 = 40%)
++	meal = { name = "ข้าวห่อใบบัว", tier = 1, color = C(240, 226, 180), heal = 0.4, from = "ร้านยายจัน" },
++	turtle = { name = "เต่านา", tier = 1, color = C(110, 140, 70), use = "ปล่อยแม่น้ำ", from = "ร้านยายจัน เอาไปปล่อยที่ริมน้ำได้บุญ" },
++	tonic = { name = "ยาหม้อ", tier = 1, color = C(150, 84, 48), heal = 1, from = "ร้านยายจัน" },
++}
++G.itemOrder = { "meal", "tonic", "turtle", "copper", "coal", "tin", "iron", "lead", "silver", "gold", "quartz", "ruby", "emerald", "topaz", "namphi", "leklai", "star", "wood", "leather", "cord", "powder", "lacquer", "soul", "t_tiger", "t_general", "t_spirit", "t_giant", "herb" }
++
++-- ร้านยายจันที่ตลาด: buy = ราคาซื้อ, sell = ราคาขายต่อชิ้น (หน่วยพดด้วง)
++G.shopNpc = "market"
++G.shop = {
++	{ id = "meal", buy = 12 }, { id = "tonic", buy = 35 }, { id = "turtle", buy = 25 },
++	{ id = "wood", buy = 6, sell = 2 }, { id = "leather", buy = 9, sell = 3 }, { id = "cord", buy = 14, sell = 4 }, { id = "powder", buy = 16, sell = 5 }, { id = "lacquer", buy = 30, sell = 9 },
++	{ id = "copper", buy = 18, sell = 5 }, { id = "coal", buy = 14, sell = 4 }, { id = "tin", buy = 28, sell = 8 }, { id = "iron", buy = 30, sell = 8 }, { id = "lead", sell = 9 },
++	{ id = "silver", sell = 18 }, { id = "gold", sell = 25 }, { id = "quartz", sell = 20 }, { id = "ruby", sell = 45 }, { id = "emerald", sell = 45 }, { id = "topaz", sell = 45 }, { id = "namphi", sell = 60 }, { id = "leklai", sell = 80 }, { id = "herb", sell = 4 },
++	{ id = "t_tiger", sell = 120 }, { id = "t_general", sell = 300 }, { id = "t_spirit", sell = 320 }, { id = "t_giant", sell = 600 }, -- ของจากบอส
++}
++G.USE_COOLDOWN = 6
++
++-- damage = แรงต่อครั้ง, speed = ความเร็วท่า (1 ปกติ), range = ระยะตี, style = ชุดท่าใน Moves.lua, cost = ของที่ใช้ตี
++-- fx = สีเส้นฟัน, effect = ผลพิเศษ (slow ช้าลง, burn ไหม้, chain สายฟ้าต่อตัว, drain ดูดเลือด, veil ตีแล้วโดนตียากขึ้น)
++-- gun = { range ระยะยิง, reload วินาทีบรรจุ, shots นัดต่อการบรรจุ }   รูปร่างอาวุธอยู่ใน tools/weapons.py
++G.weapons = {
++	machete = { name = "มีดพร้า", tier = 1, damage = 12, range = 8, speed = 1.05, color = C(150, 150, 150) },
++	spear = { name = "หอก", tier = 1, damage = 16, range = 12, speed = 1, style = "pole", color = C(200, 205, 210), cost = { wood = 4, copper = 3 } },
++	copper_sword = { name = "ดาบทองแดง", tier = 1, damage = 20, range = 9, speed = 1, color = C(200, 116, 58), cost = { copper = 7, wood = 2, leather = 1 } },
++	bronze_sword = { name = "ดาบสำริด", tier = 2, damage = 27, range = 9, speed = 1, color = C(176, 141, 68), cost = { copper = 8, tin = 4, coal = 3, wood = 2 } },
++	twin_axes = { name = "ขวานคู่", tier = 2, damage = 25, range = 8.5, speed = 0.92, style = "axe", color = C(160, 150, 140), cost = { iron = 6, copper = 4, coal = 3, wood = 4, leather = 2 } },
++	iron_sword = { name = "ดาบเหล็ก", tier = 2, damage = 34, range = 9.5, speed = 1, color = C(205, 210, 216), cost = { iron = 9, coal = 5, wood = 2, leather = 2 } },
++	staff = { name = "ไม้เท้าอาคม", tier = 2, damage = 28, range = 11, speed = 1, style = "pole", color = C(255, 214, 110), fx = C(255, 226, 130), cost = { wood = 6, copper = 5, silver = 1, cord = 2 } },
++	twin = { name = "ดาบคู่", tier = 3, damage = 32, range = 9, speed = 1.05, style = "twin", color = C(205, 210, 216), cost = { iron = 10, tin = 4, coal = 6, cord = 3, leather = 2 } },
++	glaive = { name = "ง้าว", tier = 3, damage = 46, range = 14, speed = 0.95, style = "pole", color = C(215, 220, 226), cost = { iron = 12, copper = 6, coal = 6, wood = 5, cord = 2 } },
++	matchlock = { name = "ปืนคาบชุด", tier = 3, damage = 78, speed = 1, range = 9, style = "rifle", gun = { range = 150, reload = 2.4, shots = 1 }, color = C(120, 96, 70), cost = { iron = 10, lead = 5, coal = 4, wood = 6, powder = 5 } },
++	long_hilt = { name = "ดาบด้ามยาว", tier = 4, damage = 64, range = 11.5, speed = 0.98, style = "great", color = C(214, 220, 230), cost = { iron = 14, silver = 5, coal = 8, cord = 4, lacquer = 2 } },
++	flintlock = { name = "ปืนคาบศิลา", tier = 4, damage = 112, speed = 1, range = 9, style = "rifle", gun = { range = 190, reload = 2, shots = 1 }, color = C(150, 112, 72), cost = { iron = 14, lead = 8, silver = 4, wood = 6, powder = 8 } },
++	twin_pistols = { name = "ปืนพกคู่", tier = 4, damage = 46, speed = 1, range = 9, style = "pistol", gun = { range = 100, reload = 1.5, shots = 4 }, color = C(170, 130, 80), cost = { iron = 12, lead = 8, silver = 5, wood = 4, powder = 10 } },
++	gold_sword = { name = "ดาบทองคำ", tier = 5, damage = 76, range = 10, speed = 1.08, color = C(255, 201, 60), fx = C(255, 214, 110), cost = { iron = 12, gold = 10, ruby = 2, topaz = 3, coal = 10, lacquer = 3 } },
++	fa_fuen = { name = "ดาบฟ้าฟื้น", tier = 5, damage = 82, range = 10.5, speed = 1.1, color = C(150, 190, 255), fx = C(150, 200, 255), effect = "chain", cost = { namphi = 6, silver = 6, quartz = 4, soul = 8, leklai = 3, lacquer = 3, t_tiger = 1 } },
++}
++G.weaponOrder = { "spear", "copper_sword", "bronze_sword", "twin_axes", "iron_sword", "staff", "twin", "glaive", "matchlock", "long_hilt", "flintlock", "twin_pistols", "gold_sword", "fa_fuen" }
++G.effects = { slow = "ศัตรูช้าลง", burn = "ไฟไหม้ต่อเนื่อง", chain = "สายฟ้าต่อตัว", drain = "ดูดเลือดคืน", veil = "ตีโดนแล้วเบาแรงศัตรู" }
++
++-- ชุดพิเศษ: hp เลือดเพิ่ม, guard ลดความเสียหาย (0.2 = 20%), stamina ความอึดเพิ่ม, power แรงตีเพิ่ม (0.15 = 15%)  รูปทรงอยู่ใน Armor.lua
++G.armors = {
++	tiger = { name = "ชุดเสือดำ", tier = 3, hp = 40, guard = 0.08, stamina = 15, power = 0.06, color = C(214, 140, 50), quest = "set_tiger", about = "หนังเสือและเกราะหนังของขุนโจร เบาและคล่องตัว" },
++	samurai = { name = "ชุดอาสาญี่ปุ่น", tier = 4, hp = 65, guard = 0.12, stamina = 20, power = 0.08, color = C(150, 40, 44), quest = "set_samurai", about = "เกราะแผ่นร้อยเชือกของกรมอาสาญี่ปุ่นในกรุงศรีฯ" },
++	naga = { name = "ชุดเกล็ดนาค", tier = 5, hp = 105, guard = 0.16, stamina = 30, power = 0.1, color = C(48, 178, 128), quest = "set_naga", about = "เกราะเกล็ดมรกตจากถ้ำนาคา หงอนทองบนบ่า" },
++	spirit = { name = "ชุดอาคมผีหลวง", tier = 5, hp = 75, guard = 0.1, stamina = 65, power = 0.18, color = C(150, 116, 255), quest = "set_spirit", about = "ผ้ายันต์และเกราะกระดูก แรงตีสูงแต่กันได้น้อย" },
++	war = { name = "ชุดออกรบ", tier = 5, hp = 150, guard = 0.22, stamina = 45, power = 0.15, color = C(196, 204, 214), quest = "set_war", about = "เกราะเหล็กสลักลายกนกของยอดนักรบอยุธยา" },
++	royal = { name = "ชุดจอมทัพทองคำ", tier = 6, hp = 210, guard = 0.28, stamina = 65, power = 0.22, color = C(255, 201, 60), quest = "set_royal", about = "เกราะทองลงยาของจอมทัพ มีชุดเดียวต่อหนึ่งวีรชน" },
++}
++G.armorOrder = { "tiger", "samurai", "naga", "spirit", "war", "royal" }
++G.STAMINA = 100 -- ความอึดพื้นฐาน ใช้กับการหลบและฟันหนัก
++
++-- drops = { ของ, โอกาส 0-1, จำนวน }   arms = อาวุธที่ถือ (สุ่มหนึ่งอย่าง)   wind = วินาทีที่ง้างก่อนตี ให้ผู้เล่นหลบทัน
++G.enemies = {
++	burma = { name = "กองโจรพม่า", hp = 85, damage = 9, speed = 14, money = 12, xp = 18, shirt = C(170, 45, 38), pants = C(70, 50, 36), wrap = C(240, 232, 214), arms = { "iron_sword", "machete", "spear" }, drops = { { "powder", 0.45, 1 }, { "wood", 0.3, 1 }, { "leather", 0.25, 1 }, { "iron", 0.15, 1 } } },
++	khmer = { name = "กองโจรขเมร", hp = 105, damage = 11, speed = 13, money = 15, xp = 22, shirt = C(45, 90, 138), pants = C(52, 60, 44), wrap = C(180, 40, 40), arms = { "twin_axes", "spear", "bronze_sword" }, drops = { { "cord", 0.4, 1 }, { "wood", 0.3, 1 }, { "leather", 0.3, 1 }, { "tin", 0.2, 1 } } },
++	lao = { name = "กองโจรลาว", hp = 72, damage = 8, speed = 15, money = 11, xp = 16, shirt = C(217, 162, 51), pants = C(84, 48, 90), wrap = C(84, 48, 90), arms = { "machete", "copper_sword", "twin" }, drops = { { "leather", 0.45, 1 }, { "wood", 0.35, 1 }, { "coal", 0.2, 1 } } },
++	croc = { name = "จระเข้", beast = true, hp = 190, damage = 16, speed = 13, money = 22, xp = 34, wind = 0.55, drops = { { "leather", 0.9, 1 }, { "leather", 0.35, 1 } } },
++	cave = { name = "โจรเฝ้าถ้ำ", hp = 160, damage = 14, speed = 14, money = 26, xp = 36, shirt = C(48, 44, 42), pants = C(34, 30, 28), wrap = C(120, 30, 26), arms = { "iron_sword", "glaive", "twin_axes" }, drops = { { "gold", 0.3, 1 }, { "cord", 0.3, 1 }, { "lead", 0.4, 2 }, { "lacquer", 0.12, 1 } } },
++	naga = { name = "ทหารผีเฝ้าถ้ำนาคา", hp = 320, damage = 22, speed = 14, money = 45, xp = 70, shirt = C(34, 84, 70), pants = C(28, 44, 46), wrap = C(214, 166, 54), skin = C(120, 176, 156), arms = { "glaive", "long_hilt", "twin" }, drops = { { "soul", 0.5, 1 }, { "quartz", 0.35, 1 }, { "emerald", 0.12, 1 }, { "namphi", 0.12, 1 } } },
++	krasue = { name = "กระสือ", ghost = true, hp = 90, damage = 10, speed = 17, money = 24, xp = 32, drops = { { "soul", 0.7, 1 } } },
++	krahang = { name = "กระหัง", ghost = true, hp = 110, damage = 11, speed = 18, money = 26, xp = 36, drops = { { "soul", 0.7, 1 } } },
++	tani = { name = "ผีตานี", ghost = true, hp = 125, damage = 12, speed = 13, money = 28, xp = 40, drops = { { "soul", 0.8, 1 } } },
++	takian = { name = "นางตะเคียน", ghost = true, hp = 160, damage = 14, speed = 13, money = 34, xp = 48, drops = { { "soul", 0.9, 1 }, { "wood", 1, 2 } } },
++	pret = { name = "เปรต", ghost = true, hp = 280, damage = 20, speed = 11, money = 60, xp = 90, wind = 0.7, drops = { { "soul", 1, 2 } } },
++	-- บอส: model = ชื่อไฟล์ใน models/bosses (ถ้าไม่มีไฟล์จะใช้ร่างชั่วคราว)  moves = ท่าที่ใช้  back = วินาทีที่เกิดใหม่
++	boss_tiger = { name = "เสือคำ", title = "หัวหน้ากองโจรลาว", boss = true, level = 5, hp = 2600, damage = 20, speed = 19, money = 220, xp = 320, scale = 1.35, shirt = C(196, 118, 40), pants = C(40, 30, 28), wrap = C(24, 20, 20), arms = { "twin_axes" }, moves = { "swing", "charge", "spin" }, back = 240, drops = { { "t_tiger", 1, 1 }, { "leather", 1, 4 }, { "cord", 1, 2 } } },
++	boss_general = { name = "แม่ทัพอังวะ", title = "ผู้คุมทัพล้อมกรุง", boss = true, level = 10, hp = 7000, damage = 32, speed = 16, money = 520, xp = 800, scale = 1.5, shirt = C(150, 30, 28), pants = C(52, 34, 30), wrap = C(224, 176, 64), arms = { "glaive" }, moves = { "swing", "slam", "charge", "call" }, calls = "burma", back = 420, drops = { { "t_general", 1, 1 }, { "powder", 1, 6 }, { "gold", 1, 3 }, { "lacquer", 1, 2 } } },
++	boss_spirit = { name = "ผีหลวงเฝ้ากรุ", title = "ออกเฉพาะกลางคืน", boss = true, night = true, level = 11, hp = 8000, damage = 34, speed = 18, money = 560, xp = 950, scale = 1.6, shirt = C(58, 44, 92), pants = C(34, 28, 56), wrap = C(150, 116, 255), skin = C(168, 156, 206), arms = { "long_hilt" }, moves = { "swing", "blink", "orbs", "slam" }, back = 420, drops = { { "t_spirit", 1, 1 }, { "soul", 1, 6 }, { "silver", 1, 4 } } },
++	boss_giant = { name = "ยักษ์ถ้ำนาคา", title = "ผู้เฝ้าบัลลังก์นาค", boss = true, level = 15, hp = 16000, damage = 46, speed = 15, money = 1200, xp = 1900, scale = 2.8, shirt = C(30, 92, 74), pants = C(120, 34, 36), wrap = C(240, 186, 60), skin = C(66, 140, 104), arms = { "long_hilt" }, moves = { "swing", "slam", "rocks", "charge", "call" }, calls = "naga", back = 600, drops = { { "t_giant", 1, 1 }, { "star", 0.35, 1 }, { "leklai", 1, 2 }, { "ruby", 1, 2 } } },
++}
++
++-- อาวุธที่มีแต่ศัตรูถือ (model = ยืมรูปจากอาวุธอื่น, style = ชุดท่า)
++G.foeArms = {
++	foe_axe = { style = "pole", reach = 9.5 }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
++	foe_jade_sword = { fx = C(120, 255, 200) }, foe_bow = { style = "bow", fx = C(90, 240, 180) }, foe_pike = { model = "spear", reach = 8.5 }, foe_halberd = { model = "glaive", reach = 9 },
++}
++-- แบบย่อยของศัตรูแต่ละกลุ่ม: art = หน้าตาใน FoeArt, w = โอกาสออก (มากกว่า = บ่อยกว่า), hp damage money xp = คูณจากค่าของกลุ่ม
++-- lead = หัวหน้า ค่ายละหนึ่งคน (เกิดใหม่ช้ากว่า มีท่าทุบพื้น)  guard = โล่กันฟันเบาจากด้านหน้าได้ครึ่งหนึ่ง  shoot = ระยะยิง  extra = ของที่ดรอปเพิ่ม
++local LEAD = { lead = true, w = 0, hp = 2.6, damage = 1.35, money = 3, xp = 2.5, scale = 1.14 }
++local function lead(t) for k, v in pairs(LEAD) do if t[k] == nil then t[k] = v end end; return t end
++G.forms = {
++	burma = {
++		{ art = "e1", name = "พลดาบพม่า", arm = "iron_sword", w = 3 },
++		{ art = "e2", name = "พลหอกพม่า", arm = "spear", w = 3, hp = 0.9, damage = 1.1 },
++		lead { art = "e3", name = "หัวหน้าโจรพม่า", arm = "glaive", extra = { { "powder", 0.8, 2 }, { "iron", 0.6, 2 } } },
++	},
++	khmer = {
++		{ art = "e4", name = "พลขวานคู่ขเมร", arm = "twin_axes", w = 3, damage = 1.1, hp = 0.9 },
++		{ art = "e5", name = "พลโล่ขเมร", arm = "foe_pike", w = 3, hp = 1.1, damage = 0.9, speed = 0.92, guard = true },
++		lead { art = "e6", name = "หัวหน้าโจรขเมร", arm = "foe_axe", extra = { { "cord", 0.8, 2 }, { "tin", 0.7, 2 } } },
++	},
++	lao = {
++		{ art = "e7", name = "พลพร้าลาว", arm = "machete", w = 3 },
++		{ art = "e8", name = "ดาบคู่ลาว", arm = "twin", w = 3, damage = 1.15, speed = 1.05, hp = 0.95 },
++		lead { art = "e9", name = "หัวหน้าโจรลาว", arm = "glaive", extra = { { "leather", 0.9, 2 }, { "coal", 0.7, 2 } } },
++	},
++	cave = {
++		{ art = "e10", name = "โจรเฝ้าถ้ำ", arm = "iron_sword", w = 3 },
++		{ art = "e11", name = "โจรถ้ำขวานคู่", arm = "twin_axes", w = 2, hp = 1.15, damage = 1.1, speed = 0.95 },
++		lead { art = "e12", name = "หัวหน้าโจรถ้ำ", arm = "foe_halberd", extra = { { "gold", 0.8, 1 }, { "lacquer", 0.4, 1 } } },
++	},
++	naga = {
++		{ art = "e13", name = "ผีนาคาถือหอก", arm = "foe_jade_spear", w = 3, scale = 1.08 },
++		{ art = "e14", name = "ผีนาคาดาบโล่", arm = "foe_jade_sword", w = 3, scale = 1.08, damage = 0.9, guard = true },
++		{ art = "e15", name = "ผีนาคาธนู", arm = "foe_bow", w = 2, scale = 1.04, hp = 0.7, damage = 0.8, shoot = 42 },
++		lead { art = "e16", name = "แม่ทัพผีนาคา", arm = "foe_trident", scale = 1.24, extra = { { "emerald", 0.5, 1 }, { "namphi", 0.4, 1 }, { "soul", 1, 1 } } },
++	},
++	krasue = { { art = "x1", scale = 1.3, name = "กระสือสาว", w = 3 }, { art = "x2", scale = 1.4, name = "กระสือเฒ่า", w = 1, hp = 1.5, damage = 1.25, money = 1.5, xp = 1.5, extra = { { "soul", 0.5, 1 } } } },
++	krahang = { { art = "x3", scale = 1.4, name = "กระหัง", w = 1 } },
++	tani = { { art = "x4", scale = 1.45, name = "ผีตานี", w = 3 }, { art = "x5", name = "นางพญาตานี", w = 1, hp = 1.8, damage = 1.3, money = 2, xp = 1.8, scale = 1.75, extra = { { "soul", 0.8, 1 } } } },
++	takian = { { art = "x6", scale = 1.6, name = "นางตะเคียน", w = 1 }, { art = "x10", name = "ผีฟ้าผ่า", w = 0, scale = 1.55 }, { art = "x11", name = "พรายสายฝน", w = 0, scale = 1.6 }, { art = "x12", name = "ขุนศึกหัวขาด", w = 0, scale = 1.6 }, { art = "x13", name = "ปอบคลั่ง", w = 0, scale = 1.6 }, { art = "x14", name = "กองกอยพายุ", w = 0, scale = 1.55 }, { art = "x15", name = "รามสูร", w = 0, scale = 2.1 } },
++	pret = { { art = "x9", name = "เปรตยักษ์", w = 0 }, { art = "x7", name = "เปรต", w = 3 }, { art = "x8", name = "เปรตไฟ", w = 1, hp = 1.4, damage = 1.25, money = 1.6, xp = 1.5, extra = { { "coal", 0.6, 2 }, { "soul", 0.6, 1 } } } },
++}
++
++-- สัตว์ขี่: ปกติเดิน กดค้าง Shift เพื่อวิ่ง (speed = ความเร็วตอนวิ่ง) แรงหมดแล้วเดินได้อย่างเดียวจนกว่าจะพักถึง ready (ช้างเดินอย่างเดียว ไม่ใช้แรง)
++G.MOUNT_WALK = 16
++G.RUN = 1.6 -- กด Shift วิ่ง: เร็วกว่าเดินกี่เท่า
++G.mountStamina = { max = 100, run = 7, walk = 9, rest = 17, ready = 40 } -- ลดต่อวินาทีตอนวิ่ง / ฟื้นตอนเดิน / ฟื้นตอนหยุดหรือลงจากหลัง
++G.mounts = {
++	Horse = { name = "ม้า", speed = 46, jump = 58, lift = 5.2 },
++	WarHorse = { name = "ม้าศึก", family = "Horse", speed = 49.2, jump = 60.9, stam = 1.15, lift = 5.2 },
++	-- แบบทั้งหมดอยู่ใน tools/animals.py; family = ชนิดที่เควสและระบบอื่นมองเห็น
++	Horse3 = { name = "ม้าขาวอานหนัง", family = "Horse", speed = 47.4, jump = 58, stam = 1.05, lift = 5.2 },
++	Horse4 = { name = "ม้าขุนนาง", family = "Horse", speed = 49.7, jump = 60.9, stam = 1.2, lift = 5.2 },
++	Horse5 = { name = "ม้าสีหมอก", family = "Horse", speed = 48.3, jump = 58, stam = 1.15, lift = 5.2 },
++	Horse6 = { name = "ม้าทองชาวบ้าน", family = "Horse", speed = 47.4, jump = 58, stam = 1.1, lift = 5.2 },
++	Horse7 = { name = "ม้าด่าง", family = "Horse", speed = 46.9, jump = 58, stam = 1.05, lift = 5.25 },
++	Horse8 = { name = "ม้าเกราะเหล็ก", family = "Horse", speed = 48.8, jump = 58, stam = 1.35, lift = 5.2 },
++	Horse9 = { name = "ม้าบรรทุก", family = "Horse", speed = 46, jump = 58, stam = 1.2, lift = 6.05 },
++	Horse10 = { name = "ม้าซามูไร", family = "Horse", speed = 49.7, jump = 62.6, stam = 1.15, lift = 5.2 },
++	Horse11 = { name = "ม้าหมอผี", family = "Horse", speed = 50.6, jump = 60.9, stam = 1.15, lift = 5.2 },
++	Horse12 = { name = "ม้าทรงหลวง", family = "Horse", speed = 51.5, jump = 62.6, stam = 1.3, lift = 5.2 },
++	Horse13 = { name = "ม้าแกลบ", family = "Horse", speed = 46, jump = 58, stam = 1.05, lift = 4 },
++	Horse14 = { name = "ม้านิลมังกร", family = "Horse", speed = 50.6, jump = 63.8, stam = 1.25, lift = 5.2 },
++	Elephant1 = { name = "ช้างบ้าน", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.55 },
++	Elephant2 = { name = "ช้างศึก", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
++	Elephant3 = { name = "ช้างเผือกหลวง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
++	Elephant4 = { name = "ช้างลากซุง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.2 },
++	Elephant5 = { name = "ช้างเกราะเหล็ก", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 12.05 },
++	Elephant6 = { name = "ช้างเอราวัณ", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.95 },
++	Elephant7 = { name = "ลูกช้าง", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 6.3 },
++	Elephant8 = { name = "ช้างอาคม", family = "Elephant", walk = 12.6, speed = 30, stam = 1.3, jump = 0, lift = 11.7 },
++	Buffalo1 = { name = "ควายนา", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.8 },
++	Buffalo2 = { name = "ควายเผือก", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
++	Buffalo3 = { name = "ควายไถนา", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.7 },
++	Buffalo4 = { name = "ควายธนู", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.85 },
++	Buffalo5 = { name = "ควายศึก", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
++	Buffalo6 = { name = "ควายป่า", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.9 },
++	Buffalo7 = { name = "ควายแข่ง", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
++	Buffalo8 = { name = "ทรพี", family = "Buffalo", walk = 12.5, speed = 32, jump = 46, lift = 4.95 },
++}
++G.vehicles = {
++	Boat = { name = "เรือพาย", speed = 38, turn = 1.5, water = true, length = 12 },
++	BigBoat = { name = "เรือสำเภา", speed = 46, turn = 0.9, water = true, length = 22 },
++	Carriage = { name = "รถม้า", speed = 42, turn = 1.5, length = 15 },
++	Cart = { name = "เกวียน", speed = 20, turn = 1.2, length = 12 },
++}
++
++-- kind: talk = ไปหา NPC, collect = เก็บของมาส่ง, kill = กำจัด (target "ghost" = ผีทุกชนิด), cannon = ยิงเป้า, ride = ขี่สัตว์
++G.quests = {
++	{ id = "rice", npc = "market", title = "ข้าวห่อถึงป้อมเพชร", kind = "talk", target = "fort", count = 1,
++		offer = "ทหารที่ป้อมเพชรยังไม่ได้กินข้าวกันเลย ช่วยเอาข้าวห่อไปให้ขุนศรปืนไฟที่ปลายเกาะทิศใต้หน่อยสิ", finish = "ข้าวห่อจากยายจันนี่เอง กำลังหิวพอดี ขอบใจมาก!", reward = { money = 40, xp = 40, merit = 2 } },
++	{ id = "blade", npc = "smith", title = "ดาบเล่มแรก", kind = "collect", items = { copper = 5 },
++		offer = "มีดพร้านั่นสู้ใครไม่ได้หรอก ขี่ม้าออกประตูเหนือไปถ้ำลพบุรี ขุดแร่ทองแดงมา 5 ก้อน ข้าจะตีดาบให้", finish = "แร่เนื้อดี! เอ้า ดาบทองแดงของเอ็ง", reward = { xp = 80, weapon = "copper_sword" } },
++	{ id = "burma", npc = "palace", title = "ปราบกองโจรพม่า", kind = "kill", target = "burma", count = 5,
++		offer = "กองโจรพม่าตั้งค่ายอยู่นอกเมืองทางตะวันตก ปล้นชาวบ้านมาหลายวันแล้ว จงไปปราบมา 5 คน", finish = "ฝีมือสมคำร่ำลือ วังหลวงจะจดจำความชอบนี้ไว้", reward = { money = 150, xp = 130 } },
++	{ id = "learn_white", npc = "monk", title = "ศิษย์สายขาว", kind = "collect", items = { herb = 5 }, path = "white",
++		offer = "อาคมสายขาวมีไว้ปกป้องผู้คน จงเก็บสมุนไพรมา 5 ต้นเพื่อทำยาให้ชาวบ้าน แล้วอาตมาจะรับเป็นศิษย์", finish = "ใจเจ้ามีเมตตา จากนี้เจ้าคือศิษย์สายขาว", reward = { xp = 120, merit = 10 } },
++	{ id = "cannon", npc = "fort", title = "ฝึกยิงปืนใหญ่", kind = "cannon", count = 3,
++		offer = "อยากลองปืนใหญ่ไหม แพเป้าลอยอยู่ในแม่น้ำ ยิงให้โดน 3 ครั้ง", finish = "แม่นดี! ข้าศึกเห็นคงไม่กล้าเข้าใกล้", reward = { money = 100, xp = 90 } },
++	{ id = "japan_iron", npc = "japan", title = "เหล็กของช่างดาบ", kind = "collect", items = { iron = 6 },
++		offer = "ดาบดีต้องเริ่มจากเหล็กดี ในถ้ำลพบุรีห้องลึกมีแร่เหล็ก นำมา 6 ก้อน ข้าจะตีดาบคู่ให้", finish = "เหล็กนี้มีวิญญาณ... รับดาบคู่ไป ใช้ให้คู่ควร", reward = { xp = 160, weapon = "twin" } },
++	{ id = "dutch_goods", npc = "dutch", title = "ผ้าแพรถึงตลาด", kind = "talk", target = "market", count = 1,
++		offer = "ผ้าแพรมัดนี้ลูกค้าคือยายจันที่ตลาดกลางเมือง ใช้เรือหรือรถม้าไปส่งให้ที เรามีค่าจ้าง", finish = "ผ้าแพรมาแล้ว สวยจริง ๆ ฝากขอบใจพ่อค้าฮอลันดาด้วยนะ", reward = { money = 120, xp = 70 } },
++	{ id = "cast", npc = "portugal", title = "หล่อปืนใหญ่", kind = "collect", items = { copper = 3, tin = 3 },
++		offer = "ปืนใหญ่สำริดต้องใช้ทองแดง 3 ก้อนกับดีบุก 3 ก้อน ดีบุกหาได้ที่ถ้ำบางสะพานทางตะวันตกเฉียงใต้", finish = "พอดีเลย ปืนกระบอกนี้จะตั้งชื่อตามท่าน!", reward = { money = 180, xp = 150 } },
++	{ id = "ghosts", npc = "priest", title = "เสียงร้องยามค่ำ", kind = "kill", target = "ghost", count = 3,
++		offer = "ทุกค่ำคืนมีเสียงร้องรอบหมู่บ้าน ชาวบ้านกลัวมาก ช่วยไล่ผีให้ได้ 3 ตนหลังตะวันตกดิน", finish = "คืนนี้คงหลับสบาย ขอพระเจ้าคุ้มครองท่าน", reward = { money = 180, xp = 140, merit = 6 } },
++	{ id = "lao", npc = "lopburi", title = "ทางเหมืองปลอดภัย", kind = "kill", target = "lao", count = 5,
++		offer = "กองโจรลาวตั้งค่ายข้างทางไปเหมือง คนงานไม่กล้าเดินทาง ช่วยปราบสัก 5 คน", finish = "ขุดแร่กันได้สบายใจแล้ว ขอบใจพ่อหนุ่มแม่สาวมาก", reward = { money = 130, xp = 110 } },
++	{ id = "cave", npc = "bang", title = "ทวงคืนถ้ำทอง", kind = "kill", target = "cave", count = 4,
++		offer = "ในถ้ำบางสะพานมีทอง แต่โจรยึดห้องลึกไว้ ปราบมันสัก 4 คน แล้วเราแบ่งทองกัน", finish = "ทองส่วนของเอ็ง เอาไปตีดาบงาม ๆ เถอะ", reward = { money = 200, xp = 220, item = { gold = 4 } } },
++	{ id = "elephant", npc = "mahout", title = "ขึ้นหลังช้าง", kind = "ride", target = "Elephant", count = 1,
++		offer = "ช้างฉลาดกว่าคนอีกนะ ลองขึ้นขี่ช้างในเพนียดดูสักเชือกสิ", finish = "ช้างยอมให้ขี่ แสดงว่าใจเอ็งใช้ได้", reward = { money = 60, xp = 50 } },
++	{ id = "khmer", npc = "north", title = "โจรที่โบราณสถาน", kind = "kill", target = "khmer", count = 5,
++		offer = "กองโจรขเมรซ่องสุมอยู่เหนือโบราณสถานฝั่งตะวันออก ช่วยปราบ 5 คนที", finish = "ชาวบ้านฝั่งเหนือเป็นหนี้บุญคุณเอ็งแล้ว", reward = { money = 150, xp = 130 } },
++	{ id = "learn_dark", npc = "shaman", title = "ศิษย์สายดำ", kind = "kill", target = "ghost", count = 3, path = "dark", night = true,
++		offer = "เหอะ ๆ กล้ามาถึงป่าช้ายามค่ำ... ไปสยบผีมา 3 ตน ให้ข้าเห็นว่าเอ็งไม่กลัวมัน แล้วข้าจะสอนสายดำให้", finish = "ดี... วิญญาณพวกนั้นจำกลิ่นเอ็งได้แล้ว จากนี้เอ็งคือศิษย์สายดำ", reward = { xp = 120, karma = 10 } },
++	-- เควสชุดพิเศษ: kind = multi มีหลายงานในเควสเดียว  level = เลเวลขั้นต่ำ  after = ต้องผ่านเควสนี้ก่อน
++	{ id = "set_tiger", npc = "lopburi", title = "ล่าเสือคำ", kind = "multi", level = 4, after = "lao", tasks = { { kind = "kill", target = "lao", count = 8 }, { kind = "kill", target = "boss_tiger", count = 1 }, { kind = "item", id = "leather", count = 6 } },
++		offer = "หัวหน้ากองโจรลาวชื่อเสือคำ ซ่อนตัวที่ผาเสือดำทางตะวันออกของค่าย ใครล้มมันได้ ข้าจะเย็บหนังเสือของมันเป็นเกราะให้", finish = "เสือคำสิ้นชื่อแล้ว! ชุดเสือดำนี้เป็นของเอ็ง", reward = { armor = "tiger", money = 150, xp = 220 } },
++	{ id = "set_samurai", npc = "japan", title = "เกราะอาสาญี่ปุ่น", kind = "multi", level = 7, after = "japan_iron", tasks = { { kind = "kill", target = "cave", count = 8 }, { kind = "item", id = "iron", count = 15 }, { kind = "item", id = "silver", count = 6 }, { kind = "item", id = "cord", count = 6 }, { kind = "item", id = "lacquer", count = 3 } },
++		offer = "กรมอาสาของเราเคยสวมเกราะร้อยเชือกออกรบเคียงทหารสยาม หากเจ้าพิสูจน์ฝีมือในถ้ำบางสะพานและหาวัสดุมาครบ ข้าจะร้อยเกราะให้หนึ่งชุด", finish = "สมเป็นสหายร่วมรบ สวมมันด้วยเกียรติ", reward = { armor = "samurai", money = 250, xp = 380 } },
++	{ id = "set_naga", npc = "bang", title = "เกล็ดนาคในถ้ำลึก", kind = "multi", level = 9, after = "cave", tasks = { { kind = "kill", target = "naga", count = 10 }, { kind = "item", id = "emerald", count = 6 }, { kind = "item", id = "quartz", count = 8 }, { kind = "item", id = "namphi", count = 3 } },
++		offer = "ทางตะวันออกเฉียงใต้มีถ้ำนาคา ลึกและงามกว่าที่นี่มาก แต่มีทหารผีเฝ้าอยู่ เอามรกตกับผลึกมาให้ข้า ข้ารู้วิธีเรียงมันเป็นเกราะเกล็ดนาค", finish = "งามเหลือเกิน เกล็ดทุกแผ่นมีแสงของนาค", reward = { armor = "naga", money = 400, xp = 600 } },
++	{ id = "set_spirit", npc = "shaman", title = "สยบผีหลวง", kind = "multi", level = 10, after = "learn_dark", tasks = { { kind = "kill", target = "ghost", count = 15 }, { kind = "kill", target = "boss_spirit", count = 1 }, { kind = "item", id = "soul", count = 12 } },
++		offer = "หลุมเก่าทางตะวันตกของป่าช้าฝังขุนนางที่ตายทั้งแค้น มันออกมาทุกคืน... สยบมันให้ได้ แล้วข้าจะลงอาคมชุดของมันให้เอ็งสวม", finish = "มันยอมเอ็งแล้ว... สวมชุดนี้แล้วแรงเอ็งจะไม่ใช่แรงคน", reward = { armor = "spirit", karma = 2, money = 400, xp = 700 } },
++	{ id = "set_war", npc = "palace", title = "ยอดนักรบแห่งกรุงศรีฯ", kind = "multi", level = 12, after = "burma", tasks = { { kind = "kill", target = "burma", count = 20 }, { kind = "kill", target = "boss_general", count = 1 }, { kind = "item", id = "iron", count = 20 }, { kind = "item", id = "namphi", count = 8 }, { kind = "item", id = "gold", count = 6 }, { kind = "item", id = "leather", count = 10 } },
++		offer = "ทัพหลวงพม่าตั้งอยู่หลังค่ายโจรทางตะวันตก แม่ทัพอังวะคุมเอง ผู้ใดตัดทัพนั้นได้และนำเหล็กน้ำพี้มาครบ ช่างหลวงจะตีชุดออกรบให้ ชุดนี้มีแต่ยอดนักรบเท่านั้นที่ได้สวม", finish = "กรุงศรีฯ รอดเพราะเจ้า! จงสวมชุดออกรบนี้ และยืนแถวหน้าของกองทัพ", reward = { armor = "war", money = 800, xp = 1200 } },
++	{ id = "set_royal", npc = "palace", title = "จอมทัพทองคำ", kind = "multi", level = 16, after = "set_war", tasks = { { kind = "kill", target = "boss_tiger", count = 1 }, { kind = "kill", target = "boss_general", count = 1 }, { kind = "kill", target = "boss_spirit", count = 1 }, { kind = "kill", target = "boss_giant", count = 1 }, { kind = "item", id = "gold", count = 20 }, { kind = "item", id = "ruby", count = 6 }, { kind = "item", id = "star", count = 1 } },
++		offer = "เหลือเพียงตำแหน่งเดียวในกรุงศรีฯ ที่ยังว่าง คือจอมทัพ จงปราบสี่จอมภัยแห่งแผ่นดิน รวมถึงยักษ์ในถ้ำนาคา แล้วกลับมารับเกราะทองคำ", finish = "ทั้งแผ่นดินรู้จักชื่อเจ้าแล้ว จอมทัพแห่งกรุงศรีอยุธยา!", reward = { armor = "royal", money = 2500, xp = 3000 } },
++}
++G.questById = {}
++for _, q in ipairs(G.quests) do G.questById[q.id] = q end
++
++G.idle = {
++	market = "ผักสด ปลาสด เลือกดูก่อนได้จ้ะ ท่าเรืออยู่ริมประตูน้ำ", smith = "มีแร่เมื่อไหร่ก็มาใช้เตาข้าง ๆ ข้าได้", palace = "เขตพระราชฐาน สำรวมด้วย",
++	monk = "ทำดีไว้เถิดโยม", fort = "ปืนทุกกระบอกพร้อมยิงเสมอ", japan = "ดาบคือใจของผู้ถือ", dutch = "สินค้าจากบาตาเวียเพิ่งขึ้นท่า", portugal = "ระวังน้ำโลหะร้อน ๆ ด้วย",
++	priest = "ขอให้เดินทางปลอดภัย", lopburi = "ถ้ำอยู่ทางเหนือ เดินตามทางไป", bang = "ถ้ำอยู่ตีนเขาทางตะวันตกเฉียงใต้", mahout = "ช้างวิ่งชนโจรกระเด็นเลยนะ", north = "ลมแม่น้ำเย็นดีนะวันนี้",
++	shaman = "เงากำลังมองเอ็งอยู่...",
++}
++-- เงินที่ได้แทน เมื่อรางวัลเควสเป็นอาวุธที่มีอยู่แล้ว
++G.duplicateWeaponMoney = 120
++G.MAX_QUESTS = 6
++-- งานย่อยของเควส multi: คืนจำนวนที่ทำแล้วของงานที่ i
++function G.taskHave(q, i, active, items)
++	local t = q.tasks[i]
++	return t.kind == "item" and math.min(items[t.id] or 0, t.count) or math.min(type(active) == "table" and active[i] or 0, t.count)
++end
++G.pathNames = { white = "สายขาว", dark = "สายดำ" }
++
++-- ม้าของนายม้า: ซื้อด้วยเงิน (price, level) หรือได้จากภารกิจ (quest = ทำเควสสำเร็จ, boss = เคยชนะบอส)
++-- ความเร็ว ความอึด (stam) และกระโดด แก้ที่ G.mounts
++G.horses = {
++	{ id = "Horse", name = "ม้าบ้าน", price = 0, note = "ตัวแรกฟรี", desc = "ม้าน้ำตาลเชื่อง ทุกคนมีติดตัว" },
++	{ id = "Horse13", price = 250, desc = "ม้าไทยตัวเล็ก คล่องและกินน้อย" },
++	{ id = "Horse9", price = 400, desc = "แบกของหนักได้ทั้งวัน ไม่เร็วแต่ทนมาก" },
++	{ id = "Horse7", price = 600, desc = "ขาวแต้มน้ำตาล ผ้ารองอานลายสด" },
++	{ id = "Horse3", price = 800, desc = "ขาวทั้งตัว อานหนังเย็บมือ" },
++	{ id = "Horse6", price = 1000, desc = "ขนสีทอง แผงคอขาว ชาวบ้านชอบ" },
++	{ id = "Horse5", price = 1500, level = 5, desc = "เทาลายจุด ตาฟ้า วิ่งทนกว่าม้าบ้าน" },
++	{ id = "WarHorse", price = 2500, level = 8, desc = "ฝึกมาเพื่อออกศึก เร็วและไม่ตื่นเสียงปืน" },
++	{ id = "Horse4", price = 3500, level = 10, desc = "เครื่องประดับทอง ม้าของขุนนาง" },
++	{ id = "Horse10", quest = "set_samurai", note = "เควสหมู่บ้านญี่ปุ่น", desc = "เกราะญี่ปุ่นผูกเชือกคราม" },
++	{ id = "Horse11", quest = "set_spirit", note = "เควสสยบผีหลวง", desc = "ม้าดำลงอาคม มีแสงเขียวตามตัว" },
++	{ id = "Horse8", boss = "boss_general", note = "ชนะแม่ทัพอังวะ", desc = "เกราะเหล็กทั้งตัว อึดที่สุด" },
++	{ id = "Horse14", boss = "boss_giant", note = "ชนะยักษ์ถ้ำนาคา", desc = "เกล็ดมังกร เขาทอง กระโดดสูงที่สุด" },
++	{ id = "Horse12", quest = "set_royal", note = "เควสจอมทัพทองคำ", desc = "ม้าทรงเครื่องทอง เร็วที่สุด" },
++}
++G.horseById = {}
++for _, h in ipairs(G.horses) do h.name = h.name or G.mounts[h.id].name; G.horseById[h.id] = h end
++G.stableNpc = { stable = true, stable2 = true }
++G.HORSE_TRY = 60 -- ลองขี่กี่วินาที
++
++function G.xpFor(level) return 60 + level * 45 end
++function G.isNight(t) return t >= 18.5 or t < 5.5 end
++return G
+--- /d/RobloxGame/Ayut/AyutthayaDekThum/concepts/npcs/ghosts.py	2026-12-27 19:02:32.745245100 +0700
++++ concepts/npcs/ghosts.py	2026-12-28 17:06:59.602066200 +0700
+@@ -59,4 +59,271 @@
+     return m
+ def x7(): return pret(False)
+ def x8(): return pret(True)
++# ---------------- ผีแบบเหลี่ยม น่ากลัวขึ้น (แบบทดลอง) ----------------
++from contextlib import contextmanager
++@contextmanager
++def T(m, t):
++    o = getattr(m, 'tag', None); m.tag = t
++    try: yield m
++    finally: m.tag = o
++HAIR, BRUISE, PIT, GORE, DRY = 0x15110F, 0x5B4048, 0x120C0E, 0x7A1218, 0x4A0E12
++def dread(m, sk, eyes=(0xFF2A1A, 0xFF2A1A), mouth='smile', blood=1, bruise=BRUISE):
++    """หน้าในกรอบหัว: เบ้าตาช้ำลึก ตาเรืองดวงเล็ก"""
++    m.cy(0, -.3, 0, .72, .4, sk, .8); m.cy(0, .02, 0, 1.24, 1.12, sk); m.cy(0, -.06, 0, 1.0, 1.24, sk, .97); m.bc(0, .47, -.64, .13, .2, .1, sk, f=.82)
++    for q, e in zip((-1, 1), eyes):
++        m.bc(q*.27, .52, -.56, .4, .3, .1, bruise, (0, 0, q*16)); m.bc(q*.25, .4, -.565, .26, .22, .1, bruise, (0, 0, q*45), .9); m.bc(q*.27, .62, -.6, .34, .2, .1, PIT, (0, 0, q*16)); m.bc(q*.24, .53, -.6, .22, .2, .1, PIT, (0, 0, q*45)); m.bc(q*.27, .82, -.6, .42, .1, .14, sk, (0, 0, q*16), .7)
++        if e: m.bc(q*.25, .59, -.65, .11, .1, .06, e, (0, 0, q*16), 1.1)
++        m.b(q*.3, .16, -.6, .05, .28, .06, bruise, f=.8); m.b(q*.18, .27, -.6, .04, .15, .06, bruise, f=.8)
++    if mouth == 'smile':
++        m.b(0, .1, -.6, .5, .1, .08, PIT); m.two(.33, .19, -.585, .22, .09, .08, PIT, (0, 0, 40)); m.two(.45, .33, -.5, .06, .16, .1, GORE); [m.b(x, .11, -.63, .075, .07, .05, 0xCFC4A8, f=1-.1*(i % 2)) for i, x in enumerate((-.2, -.1, 0, .1, .2))]
++    elif mouth == 'gape':
++        m.b(0, -.12, -.58, .5, .42, .12, PIT); [m.b(x, .2, -.64, .08, .11+.05*(i % 2), .05, 0xD8CDB0) for i, x in enumerate((-.18, -.06, .06, .18))]; [m.b(x, -.12, -.64, .08, .1, .05, 0xC4B898) for x in (-.12, .02, .14)]
++    elif mouth == 'fang':
++        m.b(0, .02, -.6, .62, .24, .1, PIT); [m.b(x, .13, -.65, .08, .12, .05, 0xD8CDB0) for x in (-.12, 0, .12)]; m.two(.23, .04, -.655, .1, .26, .06, 0xE6DCC2); m.two(.13, .02, -.655, .08, .12, .05, 0xD0C4A4)
++    else: m.b(0, .15, -.6, .42, .06, .08, PIT); m.two(.23, .11, -.59, .1, .06, .08, PIT, (0, 0, -30))
++    if blood: m.b(.2, -.1, -.615, .08, .26, .05, GORE); m.b(.1, -.02, -.61, .06, .14, .05, GORE, f=.85); m.b(.21, -.24, -.55, .05, .2, .05, DRY)
++def rags(m, hc, seed=0, L=2.6, n=15, cover=None, top=True):
++    """ผมยาวยุ่งเป็นปอย cover = ข้างที่ผมปิดหน้า"""
++    r = random.Random(seed)
++    if top: m.cy(0, .94, .03, 1.38, .26, hc); m.cy(0, 1.14, .05, 1.12, .16, hc, 1.15); m.b(0, .1, .4, 1.16, 1.0, .46, hc); [m.bc(.42*math.sin(a), 1.24, .05-.42*math.cos(a), .24, .13, .62, hc, (r.uniform(14, 26), -math.degrees(a), r.uniform(-8, 8)), r.choice((1, 1.25, 1.4))) for a in np.arange(0, 6.2, .62)]; [m.bc(r.uniform(-.4, .4), 1.36, r.uniform(-.3, .4), .07, .34, .07, hc, (r.uniform(-40, 40), 0, r.uniform(-50, 50)), 1.3) for _ in range(5)]
++    for i in range(n):          # จากข้างแก้มอ้อมไปด้านหลัง
++        a = math.radians(-22+224*i/(n-1)); l = L*r.uniform(.62, 1.08); u, w = math.cos(a), math.sin(a); k = r.uniform(.22, .34)
++        m.bc(.68*u+.05*u, 1.0-l/2, .62*w+.05, k, l, .16, hc, (r.uniform(-3, 4)-3*w, 90-math.degrees(a), r.uniform(-4, 4)), r.choice((1, 1.18, 1.4)))
++        m.bc(.72*u, 1.0-l-.16, .66*w+.05, k*.45, .5, .1, hc, (0, 90-math.degrees(a), r.uniform(-9, 9)), 1.2)
++    for q in (-1, 1): m.bc(q*.53, .35, -.5, .2, 1.4, .14, hc, (3, q*-30, q*3), 1.25); m.bc(q*.38, .98, -.55, .4, .22, .14, hc, (0, q*-18, q*24), 1.1)
++    if cover: [m.bc(cover*(.1+.13*i), .28-.12*(i % 3), -.69-.02*(i % 2), .16, 1.62+.3*(i % 2), .09, hc, (2, 0, cover*(-3+2*i)), (1, 1.3, 1.12, 1.4)[i % 4]) for i in range(4)]
++def claw(m, h, d, sk, nail, k=1., n=4):
++    """มือนิ้วยาว h=ข้อมือ d=ทิศนิ้ว"""
++    h, d = V(*h), V(*d); d = d/np.linalg.norm(d); limb(m, h-d*.05, h+d*.36*k, .5*k, .3*k, sk)
++    for i in range(n): a = h+d*.32*k+V(.15*(i-(n-1)/2)*k, 0, 0); b = a+d*.5*k+V(.05*(i-(n-1)/2), 0, -.05); limb(m, a, b, .12*k, .13*k, sk, .9); limb(m, b, b+d*.42*k+V(0, -.1*k, .05), .085*k, .09*k, nail)
++def arm3(m, s, e, h, sk, w=.5, nail=0x1E1412, k=1., f=1, dn=None):
++    limb(m, s, e, w*1.05, w*1.1, sk, f, .12); limb(m, e, h, w*.86, w*.9, sk, f*.95, .1); m.bc(*e, w*.98, w*.98, w*.98, sk, (0, 45, 0), f*.9); claw(m, h, dn if dn is not None else V(*h)-V(*e), sk, nail, k)
++def tatters(m, cols, y0, y1, rx, rz, seed, n=14, w=.42, flare=.12):
++    """ชายผ้าขาดเป็นริ้ว"""
++    r = random.Random(seed)
++    for i in range(n): a = i*2*math.pi/n+r.uniform(-.1, .1); l = (y0-y1)*r.uniform(.6, 1.); m.bc(rx*math.sin(a), y0-l/2, rz*math.cos(a), w*r.uniform(.8, 1.1), l, .1, cols[i % len(cols)], (0, math.degrees(a), r.uniform(-5, 5)), r.uniform(.85, 1.1))
++def torn(m, a, w, l, c, seed, rib=None):
++    """ใบตองขาด a=(โคน, ปลาย)"""
++    r = random.Random(seed); p, q = V(*a[0]), V(*a[1]); limb(m, p, q, .1, .1, rib or 0x6E6A3A); n = max(3, int(l))
++    for i in range(n):
++        t = (i+.5)/n; k = w*(1-abs(t-.42)*1.25)
++        for s in (-1, 1):
++            u = (q-p)/np.linalg.norm(q-p); c0 = p+(q-p)*t; x = np.cross(u, V(0, 0, 1)); x /= np.linalg.norm(x); b = c0+x*s*k*r.uniform(.8, 1.05)+V(0, -.12-.1*r.random(), .06); limb(m, c0, b, np.linalg.norm(q-p)/n*.8, .06, c, r.uniform(.78, 1.12))
++def roots(m, c, seed, n=9, y=.75, rr=(.45, 1.5), w=.3):
++    r = random.Random(seed)
++    for i in range(n): a = i*2*math.pi/n+r.uniform(-.2, .2); u, v = math.cos(a), math.sin(a); R = rr[1]*r.uniform(.75, 1.1); P = [(rr[0]*u, y, rr[0]*.7*v), (.66*R*u, y*.38, .6*R*v), (R*u, -.12, R*.9*v)]; limb(m, P[0], P[1], w, w, c, r.uniform(.8, 1.05), .1); limb(m, P[1], P[2], w*.7, w*.7, c, r.uniform(.75, 1), .08)
++def gore(m, y, seed, L=1.):
++    """ไส้: หัวใจเรืองแดง ปอดคล้ำ ลำไส้ยาว"""
++    r = random.Random(seed); m.cy(0, y-.5, 0, .5, .6, 0x8E3A36); [m.bc(.0, y-.55-.24*i, .22, .3-.02*i, .17, .26, 0xB9AE92, f=1-.06*(i % 2)) for i in range(9)]
++    m.two(.4, y-1.45, .02, .46, .95, .42, 0x6E2529, (0, 0, 9)); m.two(.4, y-1.5, -.18, .3, .6, .16, 0x8E3438, (0, 0, 9)); m.bc(.04, y-.95, -.26, .36, .42, .32, 0xE0261C, (0, 0, 32), 1.05); m.b(-.02, y-.78, -.24, .13, .3, .13, 0x7A1A20)
++    for i in range(8):
++        a = i*6.28/8+.3; q = .24 if i % 2 else .34; P = [(q*math.cos(a), y-1.3, q*math.sin(a))]; l = L*(.62 if i % 2 else .85)*r.uniform(.85, 1.1)
++        for j in range(4): P.append((P[-1][0]+.17*math.cos(a+j*1.7), P[-1][1]-.72*l*(.8+.1*j), P[-1][2]+.17*math.sin(a+j*1.7)))
++        m.path(P, (.27, .23, .19, .12), (0x7E1C20, 0xA8524A, 0x541418, 0x8E3A36)[i % 4], rod=True)
++def sparks(m, c, n, y0, y1, seed, R=1.7):
++    r = random.Random(seed); [m.bc(R*math.cos(i*2.4), r.uniform(y0, y1), R*.8*math.sin(i*2.4), .1, .13, .1, c, (30, 40*i, 0), 1.1) for i in range(n)]
++def lost(sk, hc, seed, eyes, mouth, L, extra=None, cover=None, n=15):
++    m = M(); y = 4.7
++    with T(m, 'head'), m.at(0, y, 0, 0, 1.3): dread(m, sk, eyes, mouth); rags(m, hc, seed, L, n, cover); m.cy(0, -.42, 0, .8, .2, DRY); [m.bc(.36*math.cos(a), -.45, .36*math.sin(a), .16, .34, .1, GORE, (0, 90-math.degrees(a), 0), .7+.3*(i % 2)) for i, a in enumerate(np.arange(0, 6.2, .8))]; extra and extra(m)
++    guts(m, y, seed)
++    with T(m, 'orbit'): sparks(m, 0xFF5A2A, 5, 1.6, 4.2, seed)
++    return m
++def x1(): return lost(0xCFC3B6, HAIR, 3, (0xFF2A1A, 0xFF2A1A), 'smile', 2.7)
++def x2():
++    def old(m):
++        m.path([(0, .02, -.62), (0, -.35, -.86), (.08, -.85, -.8), (0, -1.35, -.98)], (.24, .2, .13), 0x8E2228); [m.b(q*.42, .3, -.52, .22, .04, .1, 0x5E5647, (0, 0, q*30)) for q in (-1, 1)]; [m.b(0, .98-.0*i+.07*i, -.58, .5-.1*i, .035, .1, 0x5E5647) for i in range(2)]
++    return lost(0x857B69, 0x7F7A70, 8, (0xFFD23A, None), 'gape', 2.3, old, n=12)
++def x3():
++    m = M(); sk = 0x6E4E3A
++    with m.at(0, 1.5, 0):
++        with T(m, 'body'):
++            H = fig(m, sk, ('wrap', 0x4A1A16, 0x2A1210), None, 0, (2.3, 3.0, -.1), (-2.3, 3.0, -.1), (.7, .5), (-.7, .7), w=1.1, hr=(0, 1, .2), hl=(0, 1, .2)); tatters(m, (0x4A1A16, 0x34120F, 0x5A241C), 1.95, .75, 1.08, .64, 4, 12, .4); [m.b(q*.42, 2.4+.24*i, -.5, .66-.05*(2-i), .08, .08, sk, (0, 0, q*8), .66) for q in (-1, 1) for i in range(3)]; [m.bc(q*.3, 3.3, -.55, .5, .06, .04, 0x2C2622, (0, 0, q*38)) for q in (-1, 1)]
++            [m.bc(.62*math.sin(a), 3.86-.42*math.cos(a)*.8, -.56, .13, .24, .12, 0xCFC4A8, (0, 0, math.degrees(a)), 1-.08*(i % 2)) for i, a in enumerate(np.linspace(-1.15, 1.15, 8))]; m.bc(0, 3.38, -.6, .3, .32, .2, 0xCFC4A8); m.two(.07, 3.42, -.7, .08, .1, .04, PIT)
++            m.rod((-1.25, 1.0, .78), (1.25, 4.9, .78), .3, 0x4E3520); m.rod((-1.25, 1.0, .78), (-.68, 1.9, .78), .5, 0x4E3520, 1.1); m.rod((.68, 4.0, .78), (1.25, 4.9, .78), .5, 0x4E3520, 1.1)
++        with T(m, 'head'), m.at(0, 4, 0, 0, 1.12):
++            dread(m, sk, (0xFF8A1E, 0xFF8A1E), 'fang', 1, 0x3A2622); rags(m, 0x1C1613, 6, 1.15, 13); [m.bc(-.4+.2*i, 1.28, -.1+.12*(i % 2), .16, .5, .16, 0x1C1613, (-14+10*(i % 3), 0, 24-12*i), 1.2) for i in range(5)]
++        for q in (-1, 1):
++            with T(m, 'armR' if q > 0 else 'armL'):
++                claw(m, (q*2.3, 3.0, -.2), (q*.5, -.5, -.8), sk, 0x1A1210, 1.15)
++                with m.at(q*3.0, 3.05, .4, 0, 1.12, -80, q*12):
++                    m.cy(0, 0, 0, 3.1, .12, 0x6A5030); m.cy(0, .06, 0, 2.7, .1, 0x8C7448); [m.b(-1.0+.5*i, .13, 0, .09, .08, 2.4*math.cos((i-2)*.45), 0x5C4628) for i in range(5)]; [m.b(0, .15, -1.0+.5*i, 2.4*math.cos((i-2)*.45), .07, .09, 0x5C4628) for i in range(5)]
++                    m.cy(q*.55, .1, .35, .8, .1, 0x1C1410); m.cy(-q*.5, .1, -.6, .5, .1, 0x1C1410); m.bc(q*.2, .24, -.2, 1.5, .05, .16, 0x4A1A16, (0, 35, 0))
++    return m
++def wraith(m, sk, skirt, seed, w=.86, hem=.35):
++    """ลำตัวผอม ซี่โครงขึ้น ผ้านุ่งขาด"""
++    m.b(0, 2.2, 0, 1.62*w, 1.15, .82, sk, f=.93); m.b(0, 3.0, 0, 1.98*w, .95, .95, sk); m.two(.62*w, 3.78, -.4, .56*w, .1, .1, sk, (0, 0, 9), .74)
++    m.b(0, 1.0, 0, 1.96*w, 1.32, 1.12, skirt[0], f=.8); m.b(0, 2.08, 0, 2.02*w, .28, 1.14, skirt[1]); tatters(m, skirt, 2.12, .95, 1.03*w, .62, seed, 14, .44); tatters(m, skirt, 1.35, hem, 1.08*w, .68, seed+1, 15, .4)
++def rag(m, c, c2, w=.86):
++    """สไบเก่า พาดเฉียง ชายขาด"""
++    m.b(0, 2.95, 0, 2.04*w, .78, 1.02, c, f=.88); m.b(0, 2.88, 0, 2.06*w, .1, 1.04, c2); [m.bc(-.1, 3.36, z*.56, .56, 1.7, .08, c, (0, 0, 44), .96) for z in (-1, 1)]; m.b(-.74*w, 3.92, 0, .56, .12, 1.16, c); [m.bc(-.95*w+.17*i, 3.2-.16*(i % 2), .6, .2, 1.7+.4*(i % 2), .07, c, (4, 0, 3*i-3), .8+.12*(i % 2)) for i in range(4)]
++def x4():
++    m = M(); sk = 0x8C9C7E; w = .86; leaf = (0x3E4F28, 0x5A5A2C, 0x4A3E22)
++    with T(m, 'body'):
++        wraith(m, sk, (0x2C3A22, 0x4A4A26, 0x38462A, 0x4A3A20), 11); rag(m, 0x4E5E34, 0x2C3A22); roots(m, 0x3E3220, 5, 10, .85)
++        [torn(m, ((q*.35, 2.6, .7), (q*x, y, 1.0)), .5, 5, leaf[i % 3], 20+i) for i, (q, x, y) in enumerate(((-1, 1.75, 4.9), (1, 1.75, 5.1), (-1, 2.1, 3.3), (1, 2.15, 3.5)))]
++        m.b(.5, 2.35, -.45, .3, .5, .05, 0x5F7050); m.b(-.3, 2.6, -.44, .06, .6, .06, 0x4A5A40)
++    with T(m, 'armR'): arm3(m, (1.12, 3.62, 0), (1.62, 2.75, -.35), (1.55, 2.35, -1.45), sk, .44, 0x1E2614, 1.2, dn=(0, -.15, -1))
++    with T(m, 'armL'): arm3(m, (-1.12, 3.62, 0), (-1.5, 2.45, .1), (-1.5, 1.25, -.3), sk, .44, 0x1E2614, 1.2)
++    with T(m, 'head'), m.at(0, 4, 0, 0, 1.12, 5): dread(m, sk, (0xD8FF7A, 0xD8FF7A), 'slit', 1, 0x3E4A38); rags(m, HAIR, 13, 3.0, 17, -1)
++    with T(m, 'orbit'): [m.bc(1.8*math.cos(i*1.6), .9+.8*i, 1.5*math.sin(i*1.6), .3, .04, .12, 0x5A5A2C, (20*i, 60*i, 25)) for i in range(5)]
++    return m
++def x5():
++    m = M(); sk = 0x9AA07E; dull, leaf = 0x9A7A34, (0x2E4A26, 0x4A5A2A, 0x3A3A1E)
++    with T(m, 'body'):
++        wraith(m, sk, (0x24381E, 0x4E5424, 0x2E4A26, 0x3E3A1E), 31, hem=.1); m.b(0, 2.86, 0, 1.76, .86, 1.0, 0x24381E); [m.b(0, y, 0, 1.79, .09, 1.03, dull, f=.85) for y in (2.84, 3.66)]; m.b(0, 2.04, 0, 1.8, .34, 1.18, dull); m.bc(0, 2.2, -.62, .4, .4, .08, dull, (0, 0, 45), 1.15); beads(m, dull, .6, 9, .16)
++        [m.bc(q*(.2+.32*i), 1.15, -.72, .3, 1.75-.2*i, .08, leaf[i % 3], (-4, 0, q*(4+5*i)), .95) for q in (-1, 1) for i in range(3)]; roots(m, 0x3A301E, 9, 12, .9, (.5, 1.9), .34)
++        [torn(m, ((.25*math.sin(a), 2.7, .72), (2.9*math.sin(a), 3.0+2.9*math.cos(a), 1.15)), .62, 6, leaf[i % 3], 40+i) for i, a in enumerate(np.linspace(-1.5, 1.5, 7))]
++    for q in (-1, 1):
++        with T(m, 'armR' if q > 0 else 'armL'): arm3(m, (q*1.12, 3.62, 0), (q*1.75, 2.7, -.05), (q*1.95, 1.95, -.95), sk, .46, 0x2A1C10, 1.3, dn=(q*.15, -.55, -1)); limb(m, (q*1.3, 3.3, 0), (q*1.48, 3.05, 0), .62, .64, dull)
++    with T(m, 'head'), m.at(0, 4, 0, 0, 1.12, 3):
++        dread(m, sk, (0xFF2A1A, 0xFF2A1A), 'smile', 1, 0x3A4030); rags(m, HAIR, 17, 3.0, 17); m.cy(0, .98, 0, 1.46, .2, dull); m.cy(0, 1.18, 0, 1.14, .22, dull, .85); m.cy(0, 1.4, 0, .8, .24, dull, 1.05); m.cy(0, 1.64, 0, .46, .34, dull, .85); m.cy(0, 1.98, 0, .2, .5, dull); [m.bc((i-2)*.27, 1.24+.1*(2-abs(i-2)), -.7+.05*abs(i-2), .2, .36, .08, dull, (0, 0, 45), .9) for i in range(5)]; m.b(-.2, .1, -.655, .035, .42, .03, 0x2C3222); m.b(-.33, .3, -.64, .2, .035, .05, 0x2C3222, (0, 0, 35))
++    with T(m, 'orbit'): sparks(m, 0xC8FF6A, 6, 1.2, 5.2, 3, 2.3)
++    return m
++def x6():
++    m = M(); sk = 0xB7A594; bk, bk2 = 0x3E2C1E, 0x59402A; dull = 0x8E6E30
++    with T(m, 'body'):
++        wraith(m, sk, (0x4E1620, 0x6A4A24, 0x3A1018, 0x5C1E28), 51); rag(m, 0x6A2A38, dull); roots(m, bk, 14, 12, .95, (.5, 2.0), .36)
++        [m.b(-.62+.2*(i % 2), 2.3+.36*i, -.47, .46-.08*(i % 2), .3, .14, (bk, bk2)[i % 2], (0, 0, 8*(i % 3-1))) for i in range(5)]; [m.b(-.86, 2.3+.4*i, -.05, .14, .36, .8, (bk2, bk)[i % 2]) for i in range(4)]
++        [m.b(0, 1.72-.17*i, 0, 1.86, .15, 1.24, c, f=.8) for i, c in enumerate((0xA83A54, 0xB8862E, 0x2E6A4C))]; [m.bc(.55+.2*i, 1.0-.1*i, -.72, .17, 1.3, .05, c, (-3, 0, 5*i), .8) for i, c in enumerate((0xA83A54, 0xB8862E, 0x2E6A4C))]
++    with T(m, 'armR'): arm3(m, (1.12, 3.62, 0), (1.6, 2.8, -.3), (1.5, 2.55, -1.35), sk, .44, 0x2A1412, 1.2, dn=(0, -.2, -1)); m.b(1.52, 2.62, -1.0, .54, .3, .16, dull)
++    with T(m, 'armL'):
++        S, E, H = (-1.15, 3.65, .05), (-1.95, 2.75, .1), (-2.1, 1.7, -.75); limb(m, S, E, .66, .68, bk, 1, .2); limb(m, E, H, .54, .56, bk2, .9, .16); m.bc(-1.55, 3.3, 0, .74, .34, .78, 0xA83A54, (0, 0, 48), .75); m.bc(-1.7, 3.1, 0, .72, .18, .76, 0xB8862E, (0, 0, 48), .75)
++        for a, b, c in (((-1.75, 3.0, .1), (-2.6, 3.9, .3), (-2.7, 4.6, .1)), ((-2.0, 2.7, .1), (-2.9, 2.9, .4), (-3.3, 3.5, .3)), ((-1.5, 3.4, .1), (-1.75, 4.3, .4), (-2.1, 4.9, .4))): limb(m, a, b, .24, .24, bk, 1, .06); limb(m, b, c, .14, .14, bk2, .9)
++        for i in range(4): b = V(-2.45+.24*i, 1.05-.08*(i % 2), -1.15); limb(m, H, b, .17, .17, bk, .9, .05); limb(m, b, b+V((i-1.5)*.1, -.55, -.12), .1, .1, bk2, .8)
++    with T(m, 'head'), m.at(0, 4, 0, 0, 1.12, 4):
++        dread(m, sk, (None, 0xFFC23A), 'slit', 1, 0x5E4640); rags(m, HAIR, 23, 3.0, 17); [m.b(-.42+.12*(i % 2), .02+.24*i, -.56-.02*(i % 2), .3, .22, .16, (bk, bk2)[i % 2], (0, 25, 6*(i % 3-1))) for i in range(5) if i != 2]
++        [limb(m, (-.35-.1*i, 1.15, .1), (-.75-.25*i, 1.75+.25*(i % 2), .15), .15, .15, bk) or limb(m, (-.75-.25*i, 1.75+.25*(i % 2), .15), (-.7-.4*i, 2.25, .05), .09, .09, bk2) for i in range(2)]
++    with T(m, 'orbit'): r = random.Random(4); [m.bc(2.1*math.cos(i*1.3), r.uniform(.8, 5), 1.8*math.sin(i*1.3), .2, .05, .15, 0x6A2A38, (r.uniform(0, 90), 40*i, 20)) for i in range(7)]
++    return m
++# ---------------- ผีพายุ 6 ตัว และเปรตยักษ์ แบบเหลี่ยม (แบบทดลอง) ----------------
++BOLT, HOT, AQUA, AMB = 0x7FDCFF, 0xE8FBFF, 0x3CFFB0, 0xFFC860
++SPIV = {}
++def bolt(m, P, w=.09, c=BOLT):
++    for a, b in zip(P, P[1:]): limb(m, a, b, w, w, c, 1, w*.5)
++def zig(m, a, b, n, amp, w, seed, c=BOLT):
++    r = random.Random(seed); a, b = V(*a), V(*b); P = [a]+[a+(b-a)*i/n+V(r.uniform(-amp, amp), r.uniform(-amp, amp)*.4, r.uniform(-amp, amp)) for i in range(1, n)]+[b]; bolt(m, P, w, c); return P
++def leg2(m, q, sk, hip, kn, ft, w=.6, foot=None, toe=0x1E1412, f=1):
++    with T(m, 'legR' if q > 0 else 'legL'):
++        limb(m, hip, kn, w, w, sk, f, .12); limb(m, kn, ft, w*.84, w*.86, sk, f*.95, .1); m.bc(*kn, w*.95, w*.95, w*.95, sk, (0, 45, 0), f*.9); x, y, z = ft; m.b(x, 0, z-w*.35, w*1.15, .26, w*1.9, foot or sk, f=f*.95)
++        if foot is None: [m.b(x+(i-1)*w*.36, 0, z-w*1.42, w*.22, .16, w*.42, toe) for i in range(3)]
++def s1():   # เปรตยักษ์
++    m = M(); sk, dk = 0x76827E, 0x3A4442
++    for q in (-1, 1): leg2(m, q, sk, (q*.36, 3.95, .1), (q*.6, 2.1, -.22), (q*.56, .24, .14), .4)
++    with T(m, 'body'):
++        m.b(0, 3.75, .1, 1.05, .45, .62, sk, f=.9); m.b(0, 4.1, .1, .5, 1.2, .38, sk, f=.8); m.b(0, 5.15, .14, .98, 1.5, .5, dk); m.b(0, 5.1, -.2, .13, 1.6, .1, sk, f=1.1); m.b(0, 6.55, .1, 1.75, .28, .56, sk, f=1.06); m.two(.42, 6.76, -.2, .72, .1, .12, sk, (0, 0, -8), 1.2)
++        [m.bc(q*.33, 6.35-.27*i, -.17, .62-.03*i, .13, .1, sk, (0, 0, q*13), 1.08) or m.b(q*(.56-.02*i), 6.26-.27*i, .12, .1, .13, .56, sk, f=.95) for q in (-1, 1) for i in range(5)]; [m.b(0, 4.15+.24*i, .4, .2, .15, .16, sk, f=1.12) for i in range(11)]
++        tatters(m, (0x5A1C1E, 0x46151A, 0x6A2A24), 4.12, 2.7, .58, .42, 3, 13, .3); m.b(0, 4.0, .1, 1.16, .22, .72, 0x5A1C1E); [m.b(-.24+.17*i, 2.15-.25*(i % 2), -.36, .18, 1.9+.25*(i % 2), .07, (0x5A1C1E, 0x46151A)[i % 2], (-3, 0, 2*i-3)) for i in range(4)]
++        limb(m, (0, 6.7, .1), (0, 7.2, -.08), .32, .32, sk, .95, .1); limb(m, (0, 7.1, -.06), (0, 7.6, -.25), .26, .26, sk, 1, .1); m.b(0, 7.05, -.24, .14, .2, .12, sk, f=1.15)
++    with T(m, 'armL'): arm3(m, (-.98, 6.6, .05), (-1.5, 4.7, .3), (-1.5, 2.6, -.25), sk, .34, 0x15120F, .95)
++    with T(m, 'armR'): arm3(m, (.98, 6.6, .05), (1.62, 5.1, -.3), (1.6, 3.75, -1.6), sk, .34, 0x15120F, .95, dn=(0, -1, -.45))
++    with T(m, 'head'), m.at(0, 7.5, -.5, 0, .9, -24):
++        dread(m, sk, (0xFF3A20, 0xFF3A20), 'pin', 0, 0x4A3638); m.b(0, .06, -.6, .2, .2, .1, sk, f=.7); m.b(0, .1, -.64, .1, .12, .07, PIT); m.two(.4, .12, -.5, .12, .36, .12, sk, f=.7); rags(m, 0x141414, 7, 2.3, 11)
++    return m
++def s2():   # ผีฟ้าผ่า
++    m = M(); sk, dk = 0x2A2E36, 0x1C1F26
++    for q in (-1, 1):
++        leg2(m, q, sk, (q*.42, 2.0, 0), (q*.55, 1.1, -.2), (q*.55, .24, .08), .62)
++        with T(m, 'legR' if q > 0 else 'legL'): zig(m, (q*.5, 1.7, -.42), (q*.6, .3, -.42), 4, .14, .07, 3+q); zig(m, (q*.6, .15, -.5), (q*1.5, .06, -1.1), 3, .16, .07, 6+q)
++        with T(m, 'armR' if q > 0 else 'armL'):
++            arm3(m, (q*1.15, 3.6, 0), (q*2.0, 3.75, -.15), (q*2.2, 5.0, -.35), sk, .5, 0x9FB4C4, 1.2); zig(m, (q*1.2, 3.62, -.32), (q*2.0, 3.8, -.46), 3, .1, .07, 9+q); zig(m, (q*2.0, 3.9, -.42), (q*2.2, 5.0, -.6), 3, .1, .07, 12+q)
++            zig(m, (q*2.2, 5.5, -.4), (q*2.9, 9.4, .2), 7, .42, .16, 20+q, HOT); zig(m, (q*2.4, 7.2, 0), (q*3.4, 8.2, .3), 3, .25, .09, 24+q)
++    with T(m, 'body'):
++        m.b(0, 2.1, 0, 1.5, 1.2, .8, dk); m.b(0, 2.95, 0, 1.95, 1.0, .98, sk); m.two(.44, 3.3, -.46, .7, .5, .1, sk, f=1.25); [m.b(q*.36, 2.25+.24*i, -.42, .5, .1, .08, sk, (0, 0, q*9), 1.35) for q in (-1, 1) for i in range(3)]
++        m.b(0, 1.72, 0, 1.75, .4, .98, 0x4A1E1C); tatters(m, (0x4A1E1C, 0x2E1514, 0x5C2A22), 2.0, .85, .9, .56, 5, 13, .38)
++        for i, (a, b) in enumerate((((0, 3.9, -.54), (-.75, 3.1, -.54)), ((-.1, 3.6, -.54), (.7, 3.2, -.54)), ((-.3, 3.3, -.53), (.15, 2.2, -.48)), ((.2, 2.9, -.52), (.65, 2.3, -.46)), ((.9, 3.8, -.1), (.98, 2.9, .3)), ((-.5, 3.8, .52), (.4, 2.4, .45)))): zig(m, a, b, 4, .1, .075, 40+i)
++        m.bc(0, 3.2, -.5, .26, .26, .16, HOT, (0, 0, 45))
++    with T(m, 'head'), m.at(0, 4, 0, 0, 1.08):
++        dread(m, sk, (HOT, HOT), 'gape', 0, dk); [m.bc(.45*math.sin(a), 1.35+.1*(i % 2), .05-.42*math.cos(a), .17, .85+.3*(i % 3), .17, 0x14161B, (28*-math.cos(a), 0, -28*math.sin(a)), 1.2) for i, a in enumerate(np.arange(0, 6.2, .57))]; m.cy(0, 1.0, .02, 1.32, .24, 0x14161B); zig(m, (.1, 1.0, -.66), (-.5, .75, -.62), 3, .08, .06, 61); zig(m, (.5, .5, -.58), (.3, 0, -.64), 3, .06, .06, 62)
++    return m
++s2.walk = True
++def ring(m, r, y, c, n=18, w=.1): [m.bc(r*math.cos(a), y, r*math.sin(a), w, .05, 2*math.pi*r/n*.86, c, (0, -math.degrees(a), 0)) for a in np.arange(n)*2*math.pi/n]
++def s3():   # พรายสายฝน
++    m = M(); sk = 0x86AAA0; hc = 0x0E1514
++    with T(m, 'body'):
++        m.cy(0, .0, -.2, 6.2, .12, 0x1F4A4C); m.cy(0, .1, -.2, 4.4, .06, 0x2F6A68); ring(m, 1.7, .2, AQUA); ring(m, 2.6, .17, AQUA, 24, .08); [m.cy(x, .14, z, d, .08, 0x3E7A34, f) for x, z, d, f in ((2.4, -1.4, .9, 1), (-2.5, .4, 1.1, .85), (1.7, 1.7, .8, .9), (-1.4, -2.3, .6, 1.1))]
++        m.b(0, 1.6, 0, 1.4, 1.3, .8, sk, f=.85); m.b(0, 2.7, -.06, 1.72, 1.15, .92, sk); m.b(0, 2.5, -.06, 1.8, .95, 1.0, 0x24504A); tatters(m, (0x24504A, 0x1B3C3A, 0x2F645A), 2.7, .15, .88, .56, 8, 16, .4); m.b(0, .1, 0, 1.6, 2.0, .9, 0x1B3C3A); [m.bc(q*.4, 3.4, z*.52, .3, 1.0, .07, 0x24504A, (0, 0, q*14)) for q in (-1, 1) for z in (-1, 1)]
++    for q in (-1, 1):
++        with T(m, 'armR' if q > 0 else 'armL'): arm3(m, (q*1.0, 3.5, 0), (q*2.05, 2.55, -.35), (q*1.9, .95, -1.55), sk, .42, 0x0E1514, 1.35, dn=(q*.1, -.7, -1)); [m.bc(q*(1.75+.12*i), 1.55-.1*i, -1.2, .07, .7, .07, 0x4E8A44, (0, 0, 12*i)) for i in range(3)]
++    with T(m, 'head'), m.at(0, 3.8, -.3, 0, 1.15, -6):
++        dread(m, sk, (0xE8FBFF, None), 'slit', 0, 0x2A4A46); rags(m, hc, 19, 3.7, 21, 1); rags(m, hc, 27, 3.0, 13, None, False); [m.bc(-.62+.05*i, -.1, -.66, .14, 2.0+.2*i, .09, hc, (3, 0, 3), 1.3) for i in range(2)]; m.path([(.45, .9, -.55), (.62, .3, -.7), (.5, -.5, -.76)], (.1, .08), 0x4E8A44)
++    with T(m, 'orbit'): [m.bc(2.0*math.cos(i*1.05), .6+.7*(i % 5), 1.8*math.sin(i*1.05), .1, .3, .1, AQUA, (0, 30*i, 0)) for i in range(7)]
++    return m
++s3.walk = True; SPIV['s3'] = dict(head=(0, 3.8, -.2), armR=(1.0, 3.5, 0), armL=(-1.0, 3.5, 0))
++def s4():   # ขุนศึกหัวขาด
++    m = M(); sk, rd, ir, gd = 0x8E9486, 0x6A1A1C, 0x3A3E46, 0x9A7A34
++    for q in (-1, 1): leg2(m, q, 0x4A1416, (q*.5, 2.1, 0), (q*.55, 1.15, -.15), (q*.55, .3, .1), .82, 0x2A2420); 
++    with T(m, 'body'):
++        m.b(0, 2.1, 0, 2.05, 1.85, 1.12, ir); [m.b(-.75+.3*i, 2.25+.32*j, -.6, .26, .26, .08, ir, f=1.25+.15*((i+j) % 2)) for i in range(6) for j in range(5)]; m.b(0, 3.75, 0, 1.7, .26, 1.2, rd); m.b(0, 1.95, 0, 2.15, .3, 1.24, gd); m.bc(0, 2.1, -.68, .5, .5, .1, gd, (0, 0, 45), 1.15); m.bc(0, 3.35, -.67, .36, .36, .1, 0xB3262E, (0, 0, 45))
++        tatters(m, (rd, 0x4A1416, 0x7A2A24), 2.0, .7, 1.02, .62, 9, 14, .46); m.b(0, 1.5, 0, 1.95, .5, 1.1, rd, f=.8)
++        for a, b in (((.55, 3.0, -.6), (1.2, 3.7, -1.9)), ((-.6, 2.7, .5), (-1.1, 3.5, 1.7)), ((.3, 3.5, .5), (.7, 4.5, 1.6))): limb(m, a, b, .09, .09, 0x6B4A2A); u = (V(*b)-V(*a)); limb(m, V(*b)-u*.2, b, .34, .05, 0xCFC4A8); limb(m, V(*b)-u*.2, b, .05, .34, 0xCFC4A8)
++    with T(m, 'armR'):
++        arm3(m, (1.3, 3.6, 0), (2.15, 3.3, -.3), (2.3, 4.45, -.8), sk, .62, 0x3A2A20, 1); m.b(1.45, 3.45, 0, 1.0, .3, 1.2, rd); m.b(1.6, 3.1, 0, .95, .34, 1.1, rd, (0, 0, -12), .8); m.b(1.45, 3.72, 0, 1.02, .08, 1.22, gd); m.b(2.2, 3.6, -.5, .7, .5, .72, ir)
++        G = V(2.35, 4.85, -.95); U = V(.12, 1, -.12); limb(m, G-U*.55, G+U*.35, .2, .2, 0x4A2E1A); limb(m, G+U*.33, G+U*.45, .7, .7, gd); [limb(m, G+U*(.4+.62*i)+V(.05*i*i*.6, 0, 0), G+U*(.4+.62*(i+1))+V(.05*(i+1)**2*.6, 0, 0), (.34, .4, .46, .42, .22)[i], .1, (0x5E564E, 0x676460, 0x5C4A3C, 0x6A6864, 0x5E564E)[i], 1, .05) for i in range(5)]
++    with T(m, 'armL'):
++        arm3(m, (-1.3, 3.6, 0), (-2.1, 3.1, -.2), (-2.3, 3.3, -1.25), sk, .62, 0x3A2A20, 1, dn=(0, -.6, -1)); m.b(-1.45, 3.45, 0, 1.0, .3, 1.2, rd); m.b(-1.6, 3.1, 0, .95, .34, 1.1, rd, (0, 0, 12), .8); m.b(-1.45, 3.72, 0, 1.02, .08, 1.22, gd)
++        with m.at(-2.35, 1.55, -1.55, 0, .95):
++            dread(m, sk, (HOT, HOT), 'fang', 1, 0x3E4640); m.cy(0, .9, .03, 1.34, .3, 0x15110F); m.cy(0, 1.18, .02, .6, .2, 0x15110F); m.b(0, 1.3, 0, .3, .55, .3, 0x15110F); m.two(.14, .22, -.66, .26, .1, .08, 0x15110F, (0, 0, -16)); m.b(0, .2, .42, 1.16, .9, .42, 0x15110F); m.cy(0, -.46, 0, .7, .2, GORE); [m.b(x, -.95+.12*i, z, .1, .6, .1, GORE) for i, (x, z) in enumerate(((-.2, 0), (.15, -.15), (0, .2)))]; [m.bc(.6*math.cos(a), .2, .55*math.sin(a), .2, 1.2, .12, 0x15110F, (0, 90-math.degrees(a), 0), 1.2) for a in np.arange(.2, 3, .55)]
++    with T(m, 'head'):
++        m.cy(0, 3.95, 0, .8, .22, GORE); m.cy(0, 4.1, 0, .5, .16, 0xCFC4A8); r = random.Random(2)
++        for i in range(9): a = i*.7; m.bc(.3*math.cos(a), 4.45+.12*(i % 3), .3*math.sin(a), .26, .75+.25*(i % 2), .22, BOLT, (12*math.sin(a), 40*i, -12*math.cos(a)))
++        [m.bc(r.uniform(-.1, .1), 4.7+.38*i, 0, .42-.1*i, .7, .42-.1*i, HOT, (0, 35*i, 6-4*i)) for i in range(4)]
++    return m
++s4.walk = True; SPIV['s4'] = dict(head=(0, 4, 0), armR=(1.4, 3.6, 0), armL=(-1.4, 3.6, 0))
++def s5():   # ปอบคลั่ง คลานสี่ขา
++    m = M(); sk, dk = 0xA8958C, 0x5E4A48; S, E = V(0, 2.85, -.9), V(0, 3.15, 1.9)
++    with T(m, 'body'):
++        limb(m, S, V(0, 3.2, .7), 1.7, 1.15, sk, 1, .1); limb(m, (0, 3.15, .6), E, 1.25, .85, sk, .92, .1); [m.b(q*.8, 2.35, -.7+.42*i, .16, 1.05-.06*i, .16, sk, (0, 0, q*6), 1.18) for q in (-1, 1) for i in range(5)]
++        [m.bc(0, 3.85+.06*(2-abs(i-3)), -.75+.42*i, .16, .75-.07*abs(i-3), .2, 0xCFC4A8, (24, 0, 0), 1-.07*(i % 2)) for i in range(7)]; tatters(m, (0x4A1A1A, 0x34120F), 3.4, 2.1, .72, .4, 4, 1, .4); [m.bc(q*(.25+.25*i), 2.55, 1.85, .28, 1.2-.15*i, .08, (0x5A2022, 0x3E1518)[i % 2], (12, 0, q*6)) for q in (-1, 1) for i in range(3)]; m.b(0, 2.75, 1.55, 1.42, .95, .75, 0x5A2022)
++    for q in (-1, 1):
++        with T(m, 'armR' if q > 0 else 'armL'): arm3(m, (q*.85, 3.0, -.8), (q*1.75, 2.35, -.75), (q*1.65, .55, -1.75), sk, .5, 0x15100E, 1.4, dn=(q*.12, -.42, -1))
++        with T(m, 'legR' if q > 0 else 'legL'): limb(m, (q*.6, 3.0, 1.6), (q*1.45, 2.6, .95), .56, .6, sk, .95, .1); limb(m, (q*1.45, 2.6, .95), (q*1.35, .4, 1.75), .44, .46, sk, .9, .1); m.bc(q*1.45, 2.6, .95, .55, .55, .55, sk, (0, 45, 0), .85); claw(m, (q*1.35, .35, 1.7), (q*.15, -.2, -1), sk, 0x15100E, 1.1)
++    with T(m, 'head'), m.at(0, 2.5, -1.75, 0, 1.45, -3):
++        m.cy(0, .3, 0, 1.24, .92, sk); m.cy(0, .1, .05, 1.1, .3, sk, .92); m.b(0, .12, -.42, 1.06, .16, .42, sk, f=.9); m.bc(0, .56, -.66, .16, .14, .1, dk)
++        for q in (-1, 1): m.bc(q*.28, .68, -.57, .38, .3, .12, dk, (0, 0, q*18)); m.bc(q*.28, .69, -.6, .28, .2, .12, PIT, (0, 0, q*18)); m.bc(q*.27, .69, -.655, .13, .11, .06, 0xFF3A20, (0, 0, q*18)); m.bc(q*.28, .92, -.58, .46, .13, .16, sk, (0, 0, q*20), .72); m.bc(q*.78, .78, .12, .1, .5, .34, sk, (-20, 0, q*-52), .9); m.bc(q*1.02, .98, .16, .08, .4, .18, sk, (-20, 0, q*-52), .8)
++        m.b(0, -.42, -.3, .86, .55, .62, PIT); m.bc(0, -.5, -.36, .98, .2, .86, sk, (14, 0, 0), .88); [m.b(-.44+.126*i, -.1-.08*(i % 2), -.63, .09, .28+.1*(i % 2), .08, 0xE0D4B4, f=1-.07*(i % 3)) for i in range(8)]; [m.b(-.38+.15*i, -.44, -.74, .085, .24+.07*(i % 2), .08, 0xD0C4A0) for i in range(6)]
++        m.path([(0, -.35, -.55), (.05, -.5, -1.0), (.12, -.95, -1.15), (.02, -1.35, -1.05)], (.24, .22, .13), 0x9A2228); m.two(.34, -.72, -.76, .06, .3, .06, GORE); m.cy(0, 1.18, .06, 1.0, .1, 0x1A1412); [m.bc(.36*math.sin(a), 1.28, .06-.34*math.cos(a), .2, .12, .5, 0x1A1412, (20, -math.degrees(a), 0), 1.2) for a in np.arange(0, 6.2, .8)]
++        r = random.Random(3); [m.bc(.58*math.cos(a), .72, .5*math.sin(a)+.08, .22, r.uniform(.8, 1.5), .1, 0x1A1412, (0, 90-math.degrees(a), r.uniform(-6, 6)), r.choice((1, 1.3))) for a in np.arange(.25, 3, .34)]
++    return m
++s5.walk = True; SPIV['s5'] = dict(head=(0, 2.9, -1.2), armR=(.85, 3.0, -.8), armL=(-.85, 3.0, -.8), legR=(.6, 3.0, 1.6), legL=(-.6, 3.0, 1.6))
++def s6():   # กองกอยพายุ ขาเดียว
++    m = M(); fur = (0x2E2118, 0x3E2D20, 0x241A14, 0x4A3828); sk = 0x7A5E48
++    with T(m, 'body'):
++        limb(m, (0, 2.1, .05), (0, 1.15, -.25), .85, .85, fur[1], 1, .15); limb(m, (0, 1.15, -.25), (0, .25, .1), .62, .64, sk, .85, .1); m.b(0, 0, -.25, 1.15, .32, 1.5, sk, f=.8); [m.b(-.42+.28*i, 0, -1.2, .2, .2, .5, 0x15100E) for i in range(4)]
++        m.b(0, 2.0, 0, 1.6, 1.9, 1.0, fur[2]); [tatters(m, fur, 4.0-.52*i, 2.75-.52*i, 1.0-.03*i+.03*(i % 2), .64, 20+i, 13, .42) for i in range(4)]; [m.bc(q*.75, 3.95, .05*i, .3, .5, .3, fur[i % 4], (0, 30*i, q*-35)) for q in (-1, 1) for i in range(3)]
++        m.path([(-.7, 3.7, -.6), (0, 2.9, -.78), (.7, 3.6, -.6)], (.09, .09), 0x3E6A34)
++    for q in (-1, 1):
++        with T(m, 'armR' if q > 0 else 'armL'):
++            e, h = ((1.7, 2.6, .1), (1.75, 1.3, -.5)) if q > 0 else ((-1.85, 3.1, -.3), (-2.0, 3.2, -1.65)); arm3(m, (q*1.1, 3.6, 0), e, h, fur[1], .52, 0x15100E, 1.35, dn=(0, -1, -.25) if q > 0 else (0, -.3, -1)); s = V(q*1.1, 3.6, 0); r = random.Random(q)
++            for A, B in ((s, V(*e)), (V(*e), V(*h))): [m.bc(*(A+(B-A)*(.2+.3*i)+V(r.uniform(-.1, .1), -.3, r.uniform(-.1, .1))), .3, .55, .5, fur[(i+1) % 4], (0, 20*i, r.uniform(-10, 10))) for i in range(3)]
++    with T(m, 'head'), m.at(0, 4, 0, 0, 1.15):
++        m.cy(0, .02, 0, 1.3, 1.15, fur[1]); m.cy(0, 1.12, .02, 1.05, .2, fur[2]); m.b(0, .38, -.56, .98, .56, .14, sk, f=.8)
++        for q in (-1, 1): m.cy(q*.28, .5, -.6, .1, .1, PIT) if False else m.bc(q*.27, .68, -.62, .42, .42, .1, PIT, (0, 0, 45)); m.bc(q*.27, .68, -.66, .22, .22, .08, AMB, (0, 0, 45)); m.bc(q*.27, .68, -.705, .06, .2, .04, PIT); m.bc(q*.3, .96, -.62, .5, .15, .18, fur[2], (0, 0, q*22)); m.bc(q*.78, 1.3, 0, .3, .95, .24, fur[1], (0, 0, q*-38)); m.bc(q*1.02, 1.72, 0, .16, .55, .14, fur[2], (0, 0, q*-34))
++        P = [(0, .3, -.6), (0, .22, -.95), (0, .05, -1.3)]; limb(m, *P[:2], .3, .3, 0x7E1C20, 1, .1); limb(m, *P[1:], .36, .36, 0x9A2A28, 1, .1); limb(m, (0, .06, -1.27), (0, -.02, -1.45), .52, .52, 0x7E1C20); limb(m, (0, -.005, -1.42), (0, -.03, -1.48), .36, .36, PIT); [m.bc(.17*math.cos(a), -.02+.17*math.sin(a), -1.5, .07, .07, .16, 0xE0D4B4) for a in np.arange(0, 6.2, .9)]
++        r = random.Random(5); [m.bc(.66*math.cos(a), .55, .62*math.sin(a), .3, r.uniform(.9, 1.5), .16, fur[i % 4], (r.uniform(-8, 0), 90-math.degrees(a), r.uniform(-8, 8))) for i, a in enumerate(np.arange(-.35, 3.6, .36))]; [m.bc(.4*math.sin(a), 1.35, -.35*math.cos(a), .16, .5, .16, fur[i % 4], (-22*math.cos(a), 0, -25*math.sin(a))) for i, a in enumerate(np.arange(0, 6.2, .7))]
++    return m
++s6.walk = True; s6.hop = True
++def s7():   # รามสูร เจ้าพายุ
++    m = M(); sk, gd, rd = 0x2C6A50, 0xB08A34, 0x6A1A1C; r = random.Random(8)
++    with T(m, 'body'):
++        [m.bc(1.7*math.cos(a)*k, .55-.35*(1-k)+.12*(i % 2), 1.35*math.sin(a)*k, 1.35, .8, 1.2, (0x39424F, 0x2B333F, 0x465262)[i % 3], (r.uniform(-14, 14), 50*i, r.uniform(-14, 14))) for i, (a, k) in enumerate([(t, 1) for t in np.arange(0, 6.2, .63)]+[(t, .45) for t in np.arange(0, 6.2, 1.3)])]; [zig(m, (1.6*math.cos(a), .5, 1.3*math.sin(a)-.5), (2.3*math.cos(a+.5), -.35, 1.7*math.sin(a+.5)-.4), 4, .2, .08, 70+i) for i, a in enumerate((3.4, 4.3, 5.2, 6.0))]
++        m.b(0, 1.0, 0, 1.9, 1.0, 1.15, rd); tatters(m, (rd, 0x8A6A2A, 0x4A1416), 2.1, .85, 1.0, .64, 6, 14, .44); m.b(0, 1.95, 0, 2.1, .34, 1.24, gd); m.bc(0, 2.12, -.68, .5, .5, .1, gd, (0, 0, 45), 1.2)
++        m.b(0, 2.2, 0, 1.75, .95, .95, sk, f=.92); m.b(0, 2.95, 0, 2.35, 1.0, 1.12, sk); m.two(.54, 3.3, -.53, .86, .52, .12, sk, f=1.15); [m.b(q*.26, 2.28+.24*i, -.46, .4, .16, .1, sk, f=1.12) for q in (-1, 1) for i in range(3)]; [m.bc(0, 3.05, z*.63, .16, 2.3, .06, gd, (0, 0, q*46)) for q in (-1, 1) for z in (-1, 1)]; m.bc(0, 3.1, -.68, .4, .4, .1, gd, (0, 0, 45), 1.2); m.bc(0, 3.1, -.74, .2, .2, .06, 0xFF3A20, (0, 0, 45)); beads(m, gd, .66, 9, .2)
++    for q in (-1, 1):
++        with T(m, 'armR' if q > 0 else 'armL'):
++            s = (q*1.45, 3.65, 0); e, h = ((2.35, 3.5, -.2), (2.45, 4.9, -.5)) if q > 0 else ((-2.3, 3.0, -.2), (-2.45, 3.05, -1.5)); arm3(m, s, e, h, sk, .72, 0x1A1412, 1.2, dn=None if q > 0 else (0, .15, -1)); m.b(q*1.55, 3.95, 0, 1.0, .2, 1.1, gd); [m.bc(q*(1.75+.2*i), 4.2, 0, .16, .5-.08*i, .6, gd, (0, 0, q*-28)) for i in range(2)]; S, E_, H_ = V(*s), V(*e), V(*h); limb(m, S+(E_-S)*.55, S+(E_-S)*.75, .86, .88, gd); limb(m, E_+(H_-E_)*.68, E_+(H_-E_)*.92, .74, .76, gd)
++            if q > 0:
++                B = V(2.45, 5.35, -.65); limb(m, B-V(0, 1.0, 0), B+V(0, 2.5, 0), .22, .22, 0x5A3820); C_ = B+V(0, 1.75, 0); limb(m, C_-V(0, .7, 0), C_+V(0, .7, 0), .44, .44, gd); m.bc(*(C_+V(0, 1.0, 0)), .3, .6, .3, gd, (0, 45, 0)); m.bc(*(C_+V(0, 0, -.26)), .3, .3, .14, 0xFF3A20, (0, 0, 45))
++                for d in (-1, 1):
++                    m.bc(*(C_+V(d*.55, 0, 0)), .7, 1.0, .2, 0x4E7A9A); m.bc(*(C_+V(d*1.02, 0, 0)), .4, 1.7, .16, 0x6A9ABA); m.bc(*(C_+V(d*1.12, .82, 0)), .34, .5, .14, 0x6A9ABA, (0, 0, d*-24)); m.bc(*(C_+V(d*1.12, -.82, 0)), .34, .5, .14, 0x6A9ABA, (0, 0, d*24))
++                    for z in (-.13, .13): zig(m, C_+V(d*.3, .1, z), C_+V(d*1.2, .75, z), 3, .06, .06, 80+d); zig(m, C_+V(d*.3, -.1, z), C_+V(d*1.2, -.7, z), 3, .06, .06, 84+d)
++                zig(m, C_+V(0, 1.3, 0), C_+V(.7, 4.6, .3), 6, .4, .15, 90, HOT)
++            else: O = V(-2.5, 3.75, -2.2); m.ball(*O, .62, HOT); [zig(m, O, O+V(1.0*math.cos(a), .9*math.sin(a), -.2), 3, .16, .06, 95+i) for i, a in enumerate(np.arange(.3, 6.2, 1.2))]
++    with T(m, 'head'), m.at(0, 4.02, 0, 0, 1.22):
++        dread(m, sk, (HOT, HOT), 'fang', 0, 0x1C3E30); m.two(.3, .1, -.7, .13, .55, .1, 0xE6DCC2, (0, 0, -8)); m.two(.3, 1.0-.12, -.66, .46, .14, .14, 0x1A1412, (0, 0, 20)); m.two(.48, .28, -.52, .2, .12, .12, 0x9A2A28, (0, 0, 40)); m.two(.68, .3, .02, .12, .7, .34, gd)
++        for i, (d, hh) in enumerate(((1.5, .22), (1.24, .24), (.96, .26), (.7, .28), (.46, .34), (.26, .55))): m.cy(0, .98+sum((.22, .24, .26, .28, .34)[:i]), 0, d, hh, gd, 1 if i % 2 else .82)
++        [m.bc(.72*math.sin(a), 1.28+.1*(1 if i == 3 else 0), -.72*math.cos(a), .24, .42, .1, gd, (0, -math.degrees(a), 45), 1.15) for i, a in enumerate(np.arange(-1.5, 1.6, .5))]; m.bc(0, 1.34, -.78, .18, .18, .08, 0xFF3A20, (0, 0, 45)); r = random.Random(6); [m.bc(.66*math.cos(a), .2, .56*math.sin(a)+.05, .26, r.uniform(1.4, 2.1), .13, 0x15110F, (0, 90-math.degrees(a), r.uniform(-5, 5)), r.choice((1, 1.25))) for a in np.arange(.2, 3, .36)]
++    return m
++x9, x10, x11, x12, x13, x14, x15 = s1, s2, s3, s4, s5, s6, s7
++SPIV['s7'] = dict(head=(0, 4, 0), armR=(1.45, 3.65, 0), armL=(-1.45, 3.65, 0))
++guts = lambda m, y, seed: gore(m, y, seed)
+ X = [('กระสือสาว', 'ผมยาวทัดดอกไม้ ไส้เรืองไฟ', x1), ('กระสือเฒ่า', 'ผมขาว ลิ้นยาว ตาเหลือง', x2), ('กระหัง', 'ปีกกระด้ง ขี่สากตำข้าว', x3), ('ผีตานี', 'ผิวเขียว สไบใบตอง ต้นกล้วย', x4), ('นางพญาตานี', 'ชฎาทอง ไฟเขียว', x5), ('นางตะเคียน', 'สไบชมพู ต้นตะเคียนผูกผ้า', x6), ('เปรต', 'สูงผอม ปากเท่ารูเข็ม', x7), ('เปรตไฟ', 'ซี่โครงเรืองไฟ', x8)]

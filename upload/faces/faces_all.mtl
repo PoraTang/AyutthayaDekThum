@@ -1,0 +1,215 @@
+newmtl brow_angry
+Kd 1 1 1
+map_Kd brow_angry.png
+
+newmtl brow_arch
+Kd 1 1 1
+map_Kd brow_arch.png
+
+newmtl brow_cut
+Kd 1 1 1
+map_Kd brow_cut.png
+
+newmtl brow_sad
+Kd 1 1 1
+map_Kd brow_sad.png
+
+newmtl brow_soft
+Kd 1 1 1
+map_Kd brow_soft.png
+
+newmtl brow_straight
+Kd 1 1 1
+map_Kd brow_straight.png
+
+newmtl brow_thick
+Kd 1 1 1
+map_Kd brow_thick.png
+
+newmtl brow_up
+Kd 1 1 1
+map_Kd brow_up.png
+
+newmtl eye_doe
+Kd 1 1 1
+map_Kd eye_doe.png
+
+newmtl eye_down
+Kd 1 1 1
+map_Kd eye_down.png
+
+newmtl eye_fierce
+Kd 1 1 1
+map_Kd eye_fierce.png
+
+newmtl eye_fox
+Kd 1 1 1
+map_Kd eye_fox.png
+
+newmtl eye_mono
+Kd 1 1 1
+map_Kd eye_mono.png
+
+newmtl eye_oval
+Kd 1 1 1
+map_Kd eye_oval.png
+
+newmtl eye_round
+Kd 1 1 1
+map_Kd eye_round.png
+
+newmtl eye_sharp
+Kd 1 1 1
+map_Kd eye_sharp.png
+
+newmtl eye_shut
+Kd 1 1 1
+map_Kd eye_shut.png
+
+newmtl eye_shutf
+Kd 1 1 1
+map_Kd eye_shutf.png
+
+newmtl eye_side
+Kd 1 1 1
+map_Kd eye_side.png
+
+newmtl eye_sleepy
+Kd 1 1 1
+map_Kd eye_sleepy.png
+
+newmtl eye_soft
+Kd 1 1 1
+map_Kd eye_soft.png
+
+newmtl iris_doe
+Kd 1 1 1
+map_Kd iris_doe.png
+
+newmtl iris_down
+Kd 1 1 1
+map_Kd iris_down.png
+
+newmtl iris_fierce
+Kd 1 1 1
+map_Kd iris_fierce.png
+
+newmtl iris_fox
+Kd 1 1 1
+map_Kd iris_fox.png
+
+newmtl iris_mono
+Kd 1 1 1
+map_Kd iris_mono.png
+
+newmtl iris_round
+Kd 1 1 1
+map_Kd iris_round.png
+
+newmtl iris_sharp
+Kd 1 1 1
+map_Kd iris_sharp.png
+
+newmtl iris_side
+Kd 1 1 1
+map_Kd iris_side.png
+
+newmtl iris_sleepy
+Kd 1 1 1
+map_Kd iris_sleepy.png
+
+newmtl iris_soft
+Kd 1 1 1
+map_Kd iris_soft.png
+
+newmtl mark_bless
+Kd 1 1 1
+map_Kd mark_bless.png
+
+newmtl mark_blush
+Kd 1 1 1
+map_Kd mark_blush.png
+
+newmtl mark_freck
+Kd 1 1 1
+map_Kd mark_freck.png
+
+newmtl mark_mole
+Kd 1 1 1
+map_Kd mark_mole.png
+
+newmtl mark_powder
+Kd 1 1 1
+map_Kd mark_powder.png
+
+newmtl mark_scar
+Kd 1 1 1
+map_Kd mark_scar.png
+
+newmtl mark_shy
+Kd 1 1 1
+map_Kd mark_shy.png
+
+newmtl mark_war
+Kd 1 1 1
+map_Kd mark_war.png
+
+newmtl mark_yant
+Kd 1 1 1
+map_Kd mark_yant.png
+
+newmtl mouth_cat
+Kd 1 1 1
+map_Kd mouth_cat.png
+
+newmtl mouth_fang
+Kd 1 1 1
+map_Kd mouth_fang.png
+
+newmtl mouth_flat
+Kd 1 1 1
+map_Kd mouth_flat.png
+
+newmtl mouth_frown
+Kd 1 1 1
+map_Kd mouth_frown.png
+
+newmtl mouth_grit
+Kd 1 1 1
+map_Kd mouth_grit.png
+
+newmtl mouth_laugh
+Kd 1 1 1
+map_Kd mouth_laugh.png
+
+newmtl mouth_lips
+Kd 1 1 1
+map_Kd mouth_lips.png
+
+newmtl mouth_red
+Kd 1 1 1
+map_Kd mouth_red.png
+
+newmtl mouth_small
+Kd 1 1 1
+map_Kd mouth_small.png
+
+newmtl mouth_smile
+Kd 1 1 1
+map_Kd mouth_smile.png
+
+newmtl mouth_smirk
+Kd 1 1 1
+map_Kd mouth_smirk.png
+
+newmtl nose_0
+Kd 1 1 1
+map_Kd nose_0.png
+
+newmtl nose_1
+Kd 1 1 1
+map_Kd nose_1.png
+
+newmtl nose_2
+Kd 1 1 1
+map_Kd nose_2.png

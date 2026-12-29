@@ -1,0 +1,18 @@
+วางโมเดลบอสที่ทำเองในโฟลเดอร์นี้ แล้วบอก Claude ให้สร้างเกมใหม่ (หรือสั่ง python tools/build.py)
+
+ชื่อไฟล์ต้องเป็นหนึ่งในนี้
+  boss_tiger.rbxmx     เสือคำ (หัวหน้ากองโจรลาว)      สูงราว 7 studs
+  boss_general.rbxmx   แม่ทัพอังวะ                    สูงราว 8 studs
+  boss_spirit.rbxmx    ผีหลวงเฝ้ากรุ                  สูงราว 8 studs
+  boss_giant.rbxmx     ยักษ์ถ้ำนาคา                   สูงราว 14-18 studs (เพดานห้องสูงราว 60)
+
+วิธีบันทึกจาก Roblox Studio
+  1. ให้ทั้งตัวอยู่ใน Model เดียว มี Humanoid และ Part ชื่อ HumanoidRootPart
+  2. หันหน้าไปทาง Front ของ HumanoidRootPart
+  3. คลิกขวาที่ Model > Save to File > เลือกชนิดไฟล์ .rbxmx (Roblox XML Model Files)
+
+ท่าเคลื่อนไหว (ไม่ใส่ก็ได้)
+  ใส่ Folder ชื่อ Anims ใน Model แล้วใส่ Animation ตั้งชื่อ idle walk swing slam charge spin rocks orbs call
+  ถ้าเป็นหุ่น R6 มาตรฐาน เกมจะใช้ท่าที่มีอยู่ให้เอง
+
+สคริปต์ที่ติดมากับโมเดลจะถูกลบออกเมื่อเข้าเกม เพื่อความปลอดภัย

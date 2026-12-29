@@ -1,6 +1,11 @@
 -- เครื่องมือสร้าง UI ที่ใช้ร่วมกัน แก้สีหรือฟอนต์ที่นี่ที่เดียว
+local Tween = game:GetService("TweenService")
 local U = {}
-U.bg, U.bg2, U.gold, U.text, U.dim, U.red, U.green = Color3.fromRGB(38, 22, 17), Color3.fromRGB(64, 36, 26), Color3.fromRGB(224, 176, 84), Color3.fromRGB(250, 238, 214), Color3.fromRGB(196, 174, 146), Color3.fromRGB(196, 62, 48), Color3.fromRGB(104, 168, 88)
+-- แบบ "เรียบใส": พื้นดำใส ตัวหนังสือขาว เน้นด้วยเหลืองทอง
+U.bg, U.bg2, U.gold, U.text, U.dim, U.red, U.green = Color3.fromRGB(12, 19, 23), Color3.fromRGB(42, 52, 58), Color3.fromRGB(255, 207, 90), Color3.fromRGB(243, 246, 247), Color3.fromRGB(176, 188, 194), Color3.fromRGB(240, 74, 58), Color3.fromRGB(176, 236, 140)
+local UIS = game:GetService("UserInputService")
+U.touch = UIS.TouchEnabled and not UIS.MouseEnabled
+U.ink = Color3.fromRGB(26, 20, 8) -- ตัวหนังสือบนปุ่มเหลือง
 U.font = Font.new("rbxasset://fonts/families/Sarabun.json", Enum.FontWeight.Bold)
 U.fontBody = Font.new("rbxasset://fonts/families/Sarabun.json", Enum.FontWeight.Medium)
 function U.new(cls, props, parent)
@@ -14,21 +19,43 @@ function U.round(i, r) U.new("UICorner", { CornerRadius = UDim.new(0, r or 8) },
 function U.panel(props, parent)
 	local f = U.new("Frame", { BackgroundColor3 = U.bg, BackgroundTransparency = 0.12 }, nil)
 	for k, v in pairs(props) do f[k] = v end
-	U.round(f, 10); U.new("UIStroke", { Color = U.gold, Thickness = 1.5, Transparency = 0.35 }, f)
+	U.round(f, 14)
 	f.Parent = parent
 	return f
 end
 function U.label(props, parent)
 	local l = U.new("TextLabel", { BackgroundTransparency = 1, TextColor3 = U.text, FontFace = U.fontBody, TextSize = 16, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, nil)
 	for k, v in pairs(props) do l[k] = v end
+	-- จอมือถือเล็ก ตัวหนังสือเล็กต้องขยายให้อ่านออก
+	if U.touch and l.TextSize <= 17 then l.TextSize = l.TextSize + (l.TextSize <= 15 and 3 or 2) end
 	l.Parent = parent
 	return l
+end
+-- ข้อความลอยบนฉาก: มีขอบมืดบาง ๆ ให้อ่านออกทุกพื้นหลัง
+function U.float(props, parent)
+	local l = U.label(props, parent)
+	l.TextStrokeTransparency, l.TextStrokeColor3 = 0.55, Color3.new()
+	return l
+end
+-- หลอดบาง: คืนแถบสีที่ปรับ Size ได้
+function U.slim(props, color, parent)
+	local b = U.new("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.5 }, nil)
+	for k, v in pairs(props) do b[k] = v end
+	U.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
+	local f = U.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color }, b)
+	U.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, f)
+	b.Parent = parent
+	return f, b
 end
 function U.button(props, parent, fn)
 	local b = U.new("TextButton", { BackgroundColor3 = U.bg2, TextColor3 = U.text, FontFace = U.font, TextSize = 17, AutoButtonColor = true, TextWrapped = true }, nil)
 	for k, v in pairs(props) do b[k] = v end
-	U.round(b, 8); U.new("UIStroke", { Color = U.gold, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	U.round(b, 10)
 	b.Parent = parent
+	local z = U.new("UIScale", {}, b)
+	local function size(v) Tween:Create(z, TweenInfo.new(0.1), { Scale = v }):Play() end
+	b.MouseEnter:Connect(function() size(1.05) end); b.MouseLeave:Connect(function() size(1) end)
+	b.MouseButton1Down:Connect(function() size(0.95) end); b.MouseButton1Up:Connect(function() size(1) end)
 	if fn then b.Activated:Connect(fn) end
 	return b
 end

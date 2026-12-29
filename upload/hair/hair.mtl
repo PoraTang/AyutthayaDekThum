@@ -1,0 +1,3 @@
+newmtl hair
+Kd 1 1 1
+map_Kd hair_gradient.png

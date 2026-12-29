@@ -1,12 +1,16 @@
 """Layout of old Ayutthaya: terrain masks, heights, caves, buildings. Map pixels (reference picture) -> studs: ((px-384)*2, (py-640)*2)."""
-import math, numpy as np
+import json, math, os, random, numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
 from rbx import *
-import kit as K
+import kit as K, animals, caves, decor as D, grand as GR, sites
+import masters
+from nav import graph
 from kit import rnd
 X0, Z0, NX, NZ, C = -2048, -2560, 896, 1216, 4
 def W(p): return ((p[0] - 384) * 2.0, (p[1] - 640) * 2.0)
+def PX(x, z): return (x/2 + 384, z/2 + 640)
+PLAN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plan.json')))     # ผังเมือง 2 ที่ตกลงกันแล้ว (พิกัดเป็นสตัด)
 def cell(x, z): return ((x - X0) / C, (z - Z0) / C)
 def smooth(pts, n=3):
     for _ in range(n):
@@ -34,8 +38,8 @@ def rect(im, a, b): x0, y0 = cell(*W(a)); x1, y1 = cell(*W(b)); ImageDraw.Draw(i
 # ---- city network (picture pixels) ----
 CAN_H = [(455, 85, 675), (590, 85, 670), (735, 120, 650), (885, 195, 600)]              # y, x0, x1
 CAN_V = [(476, 90, 735), (250, 455, 885), (580, 455, 885), (385, 735, 1000)]            # x, y0, y1
-ROAD_H = [(520, 100, 660, 13), (662, 122, 640, 9), (808, 178, 610, 8), (948, 268, 552, 8), (352, 462, 512, 8)]   # y, x0, x1, width
-ROAD_V = [(495, 112, 962, 10), (345, 437, 962, 10), (430, 735, 1062, 11), (185, 300, 780, 8), (615, 455, 770, 8)]                   # x, y0, y1, width
+ROAD_H = [(520, 100, 660, 13), (662, 122, 502, 9), (662, 575, 640, 9), (808, 178, 610, 8), (948, 268, 552, 8), (352, 462, 512, 8)]   # y, x0, x1, width
+ROAD_V = [(495, 112, 962, 10), (345, 437, 962, 10), (430, 742, 1062, 11), (185, 300, 780, 8), (615, 462, 770, 8)]                   # x, y0, y1, width
 CANAL_W = 12
 PALACE = (262, 185, 462, 437); WAT = (512, 250, 642, 440); MAHATHAT = (505, 602, 572, 724); PLAZA = (263, 603, 465, 724)
 GATE_N, GATE_W, GATE_E = (495, 118), (106, 520), (652, 520)
@@ -48,6 +52,7 @@ line(river, [(215, 95), (165, 0), (180, -150), (110, -350), (150, -660)], 66); l
 line(river, [(230, 1070), (210, 1160), (150, 1235), (118, 1376), (60, 1500), (-90, 1660), (-140, 1830)], 16)
 line(river, [(385, 1170), (358, 1230), (328, 1330), (240, 1400), (112, 1400)], 13)
 ell(river, (82, 1092), 24, 13); ell(river, (55, 118), 17, 10)      # Japanese garden ponds
+ell(river, PX(-1042, -1308), 15, 10)      # สระอาบน้ำช้าง
 wob = gaussian_filter(np.random.RandomState(5).randn(NZ, NX), 14); wob /= wob.std()
 ring = (~I) & (d_out < 35 + wob * 2.0)
 canal = mask(); dc = ImageDraw.Draw(canal)
@@ -56,24 +61,26 @@ for x, a, b in CAN_V: rect(canal, (x - CANAL_W/2, a), (x + CANAL_W/2 - 1, b))
 CAN = arr(canal) & (I | (d_out < 6))
 WATER = ring | arr(river) | CAN
 # ---- outside roads ----
-PATHS = [
-    [(12, 520), (-15, 600), (-25, 720), (-18, 900), (22, 1010), (62, 1048)], [(100, 1160), (140, 1180)], [(196, 1200), (250, 1258), (330, 1252)], [(388, 1254), (455, 1262)],
-    [(748, 520), (772, 640), (778, 760), (745, 900), (706, 960)], [(495, 28), (488, -60), (470, -200), (460, -330)],
-    [(12, 520), (-60, 440), (-120, 350)], [(-25, 720), (-140, 712), (-235, 700)], [(772, 520), (815, 400), (858, 285)], [(858, 285), (905, 170), (935, 80)],
-    [(470, -200), (540, -215), (600, -235)], [(22, 1010), (-90, 1110), (-200, 1235), (-250, 1330)], [(488, -20), (560, -25)]]
+PATHS = [[PX(*p) for p in q] for k, w, q in PLAN['roads'] if k == 'path'] + [[PX(*p) for p in q] for q in masters.PATHS]; LANES = [([PX(p[0]-9 if p[0] > 500 and -690 < p[1] < -590 else p[0], p[1]) for p in q], w/2) for k, w, q in PLAN['roads'] if k in ('ring', 'lane')]
 roads = mask()
 for p in PATHS: line(roads, p, 11)
 PATHM = arr(roads) & ~I
 road_in = mask()
 for y, a, b, w in ROAD_H: rect(road_in, (a, y - w/2), (b, y + w/2))
 for x, a, b, w in ROAD_V: rect(road_in, (x - w/2, a), (x + w/2, b))
-ROADIN = arr(road_in) & INS
+lanes = mask()
+for p, w_ in LANES: line(lanes, p, w_)
+LANEM = arr(lanes) & INS & ~arr(road_in); ROADIN = (arr(road_in) & INS) | LANEM
 bank = (edt(~CAN) < 4) & INS & ~CAN
-LOP = W((460, -470)); BANG = W((-430, 1440)); BD = (0.76, -0.65)
+BOSS_AT = dict(boss_tiger=((735, -290), 52), boss_general=((-420, 650), 56), boss_spirit=((-200, 300), 40))      # open-air boss grounds
 VILL = mask()
+for q in PLAN['quads']: poly(VILL, [PX(*p) for p in q]); ell(VILL, PX(sum(p[0] for p in q)/4, sum(p[1] for p in q)/4), 13, 13)
+fld = mask()
+for x0, z0, x1, z1 in PLAN['fields']: rect(fld, PX(x0, z0), PX(x1 - 4, z1 - 4))
+for c, rx, ry in ((PX(-1080, -1330), 70, 60), (PX(-1470, -1800), 52, 48), (PX(925, 930), 48, 42), (PX(500, 1700), 40, 34)): ell(VILL, c, rx, ry)
 for c, rx, ry in (((110, 1110), 120, 80), ((262, 1215), 115, 90), ((455, 1290), 95, 75), ((705, 1030), 75, 115), ((60, 100), 90, 70), ((860, 250), 85, 85), ((-125, 330), 70, 65), ((-262, 700), 60, 55), ((938, 60), 60, 55),
-                  ((610, -240), 60, 55), ((455, -300), 120, 55), ((-255, 1290), 90, 60), ((600, -25), 80, 55), ((-30, 640), 70, 160), ((800, 640), 70, 170), ((420, 15), 170, 30)): ell(VILL, c, rx, ry)
-flat = arr(VILL) | PATHM | I | WATER
+                  ((610, -240), 60, 55), ((455, -300), 120, 55), ((-255, 1290), 90, 60), ((600, -25), 80, 55), ((-30, 640), 70, 160), ((800, 640), 70, 170), ((420, 15), 170, 30), *((q, r_*.62, r_*.62) for q, r_ in BOSS_AT.values())): ell(VILL, c, rx, ry)
+flat = arr(VILL) | arr(fld) | PATHM | I | WATER
 rs = np.random.RandomState(9)
 n1 = gaussian_filter(rs.randn(NZ, NX), 22); n1 /= n1.std(); n2 = gaussian_filter(rs.randn(NZ, NX), 7); n2 /= n2.std()
 df = edt(~flat)
@@ -82,48 +89,42 @@ gz, gx = np.mgrid[0:NZ, 0:NX]; wx = X0 + gx * C + 2.0; wz = Z0 + gz * C + 2.0
 edge = np.minimum.reduce([gx, NX - 1 - gx, gz, NZ - 1 - gz]).astype(float); dw = edt(~WATER)
 H = np.maximum(H, np.clip((62 - edge) / 62, 0, 1)**1.3 * (120 + 26 * n1) * np.clip((dw - 2) / 26, 0, 1))
 MTN = np.zeros_like(H, bool)
-for (mx, mz), h in ((LOP, 175), (BANG, 185)):
+for (mx, mz), h in ((caves.LOP.c, 175), (caves.BANG.c, 185), (caves.NAGA.c, 168)):
     r = np.hypot(wx - mx, wz - mz) / (305 + 14 * n2); b = h * np.clip(1 - r**2, 0, 1)**.85 + np.where(r < 1, n2 * 5 * np.clip(1 - r, 0, .4) * 2.5, 0); MTN |= r < 1; H = np.maximum(H, np.where(r < 1, b, 0))
 H = np.where(WATER, -4 - np.minimum(np.ceil(edt(WATER) * .55), 5) * 4, H); H = np.where(CAN & ~ring, -12, H); H = np.where(PATHM & ~MTN & ~WATER, 0, H)
+H, mt_ = masters.shape(H, wx, wz, n2, WATER); MTN |= mt_      # เขาฟ้าผ่า เหว และลานของอาจารย์
 def ground(x, z):
     i, j = cell(x, z); i, j = int(min(max(i, 0), NX-1)), int(min(max(j, 0), NZ-1)); return float(H[j, i])
+CROC_AT = ((165, 60), (705, 1500), (740, -60))      # จุดโดยประมาณบนผังเมือง หาฝั่งว่างใกล้สุดให้เอง
 def is_water(x, z): i, j = cell(x, z); return bool(WATER[int(j), int(i)])
 # ---- surface materials ---- (Grass2 Slate3 Brick5 Sand6 Rock8 Sandstone11 Mud12 Ground14 Cobble17 LeafyGrass19 Limestone21 Pavement22)
-S = np.full(H.shape, 2, np.uint8); S[(n2 > .9) & ~I] = 19; S[(n1 + n2*.3 < -1.5) & ~I] = 14
-paddy = ((np.abs(gx % 26 - 13) < 12) & (np.abs(gz % 20 - 10) < 9)) & (df > 6) & (H < 7) & (n1 < .2) & ((wx < -760) | (wx > 860)) & (wz > -500) & (wz < 1500)
-S[paddy] = 19; S[(dw < 3) & ~WATER & ~I] = 6; S[H > 34] = 8; S[(H > 20) & (n2 > .2)] = 3; S[(H > 60) & (n2 < -.4)] = 2
-S[I] = 2; S[INS & (n2 > .5)] = 14; S[bank] = 14; S[ROADIN] = 5; S[PATHM & ~WATER] = 14
+S = np.full(H.shape, 2, np.uint8); rag = np.random.default_rng(7).random(H.shape)   # rag = per-cell noise for ragged edges
+S[(n1 + n2*.3 < -1.5) & ~I] = 14
+paddy = arr(fld) & ~I & ~WATER & ~PATHM & ~MTN
+S[paddy] = 19; S[(dw + rag*2.4 < 4) & ~WATER & ~I] = 6; S[H > 34] = 8; S[(H > 20) & (n2 > .2)] = 3; S[(H > 60) & (n2 < -.4)] = 2
+S[I] = 2; S[INS & (n2 > .5)] = 14; S[bank] = 14; S[~ROADIN & I & ~WATER & (edt(~ROADIN) < 2.3) & (rag < .42)] = 14; S[ROADIN] = 5; S[ROADIN & (edt(ROADIN) < 1.1) & (rag > .72)] = 14; S[~PATHM & ~WATER & ~I & (edt(~PATHM) < 2.3) & (rag < .4)] = 14; S[LANEM & ~WATER] = 14; S[LANEM & (edt(LANEM) < 1.1) & (rag > .7)] = 2; S[PATHM & ~WATER] = 14; S[PATHM & ~WATER & (edt(PATHM) < 1.1) & (rag > .75)] = 2
 def fillrect(r, m): x0, y0 = cell(*W(r[:2])); x1, y1 = cell(*W(r[2:])); S[int(y0):int(y1)+1, int(x0):int(x1)+1] = m
 fillrect(PALACE, 21); fillrect(WAT, 11); fillrect(MAHATHAT, 11); fillrect(PLAZA, 14)
+LAWNS = [(268, 191, 328, 238), (402, 191, 456, 238), (268, 318, 332, 350), (358, 332, 398, 372), (402, 318, 454, 344), (520, 392, 540, 432), (612, 392, 634, 432)]
+for r in LAWNS: fillrect(r, 2)
+# market square: stone paving with worn edges, sandy lanes and tufts of grass around it
+px_, py_ = wx/2 + 384, wz/2 + 640; sq = (px_ > PLAZA[0]) & (px_ < PLAZA[2]) & (py_ > PLAZA[1]) & (py_ < PLAZA[3]); ed_ = np.minimum.reduce([px_ - PLAZA[0], PLAZA[2] - px_, py_ - PLAZA[1], PLAZA[3] - py_]) + n2*2.2
+S[sq] = 17; S[sq & (n2 > .75)] = 14; S[sq & (ed_ < 6.5)] = 14; S[sq & (ed_ < 4.2)] = 2; S[sq & (np.hypot((px_ - 300)/15, (py_ - 688)/11) + n2*.12 < 1)] = 2; S[sq & (np.hypot((px_ - 441)/17, (py_ - 698)/11) + n2*.1 < 1)] = 14
+S[sq & ((np.hypot(px_ - 400, py_ - 645) < 14.5) | (np.hypot(px_ - 352, py_ - 700) < 12))] = 5
 for r in (PALACE, WAT, MAHATHAT, PLAZA):
     x0, y0 = cell(*W(r[:2])); x1, y1 = cell(*W(r[2:])); s = np.s_[int(y0):int(y1)+1, int(x0):int(x1)+1]; S[s][ROADIN[s]] = 5
 S[WATER] = 12
 vj = mask(); ell(vj, (110, 1110), 95, 62); S[arr(vj) & ~WATER & (n2 < .2)] = 19
 
 # ---- caves (3-D carving) ----
-def caps(p, a, b, r):
-    a, b = np.array(a, float), np.array(b, float); ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1); return np.linalg.norm(p - a - t[..., None] * ab, axis=-1) - r
-def ells(p, c, r): q = (p - np.array(c, float)) / np.array(r, float); return (np.linalg.norm(q, axis=-1) - 1) * min(r)
-lx, lz = LOP
-LOP_ROOMS = [((lx, 8, lz + 70), (82, 46, 62)), ((lx - 125, 6, lz - 20), (52, 34, 48)), ((lx + 120, 6, lz - 15), (52, 34, 48)), ((lx, 6, lz - 95), (60, 40, 50))]
-LOP_TUN = [((lx, 6, lz + 350), (lx, 6, lz + 90), 17), ((lx, 5, lz + 60), (lx - 125, 5, lz - 20), 14), ((lx, 5, lz + 60), (lx + 120, 5, lz - 15), 14), ((lx, 5, lz + 40), (lx, 5, lz - 95), 14)]
-bx, bz = BANG; ux, uz = BD; px_, pz_ = -uz, ux
-def BP(f, s): return (bx + ux*f + px_*s, bz + uz*f + pz_*s)
-def r3(p, y): return (p[0], y, p[1])
-BANG_ROOMS = [(r3(BP(75, 0), 8), (72, 44, 72)), (r3(BP(-10, 115), 6), (52, 34, 52)), (r3(BP(-95, 0), 8), (76, 52, 76)), (r3(BP(-10, -115), 6), (50, 34, 50))]
-BANG_TUN = [(r3(BP(360, 0), 6), r3(BP(80, 0), 6), 17), (r3(BP(75, 0), 5), r3(BP(-10, 115), 5), 14), (r3(BP(75, 0), 5), r3(BP(-95, 0), 5), 15), (r3(BP(-95, 0), 5), r3(BP(-10, -115), 5), 14)]
-def carve(p):
-    d = np.full(p.shape[:-1], 1e9)
-    for rooms, tuns in ((LOP_ROOMS, LOP_TUN), (BANG_ROOMS, BANG_TUN)):
-        for c, r in rooms: d = np.minimum(d, ells(p, c, r))
-        for a, b, r in tuns: d = np.minimum(d, caps(p, a, b, r))
-    return d
+carve_of = caves.cave_near              # shapes, noise and stone icicles live in caves.py
 def chunks():
     out = {}; hi = int(math.ceil(H.max() / 128)) + 1
     for cz in range(NZ // 32):
         for cx in range(NX // 32):
             h = H[cz*32:cz*32+32, cx*32:cx*32+32]; s = S[cz*32:cz*32+32, cx*32:cx*32+32]; w = WATER[cz*32:cz*32+32, cx*32:cx*32+32]
-            near = (np.hypot(wx[cz*32+16, cx*32+16] - lx, wz[cz*32+16, cx*32+16] - lz) < 480) or (np.hypot(wx[cz*32+16, cx*32+16] - bx, wz[cz*32+16, cx*32+16] - bz) < 480)
+            X, Z = wx[cz*32:cz*32+32, cx*32:cx*32+32], wz[cz*32:cz*32+32, cx*32:cx*32+32]; cv = caves.cave_near(X[16, 16], Z[16, 16]); near = cv is not None
+            if near: pool = cv.pool(X, Z)[None]; mixn = caves.noise2(X/11, Z/11)[None]
             for cy in range(-1, hi):
                 y0 = (cy*128 + np.arange(32) * 4.0)[:, None, None]
                 if cy >= 0 and h.max() <= cy*128: continue
@@ -131,22 +132,55 @@ def chunks():
                 mat = np.where(h[None] - y0 > 8, 8 if near else 14, s[None]).astype(np.uint8); mat = np.where((s[None] == 12) & (h[None] - y0 > 4), 14, mat)
                 mat = np.where(near & (h[None] > 20) & (y0 < 0), 14, mat)
                 if near:
-                    yy = y0 + 2; p = np.stack(np.broadcast_arrays(wx[cz*32:cz*32+32, cx*32:cx*32+32][None], yy, wz[cz*32:cz*32+32, cx*32:cx*32+32][None]), -1)
-                    d = carve(p); keep = np.clip(d / 4 + .5, 0, 1); occ = np.where(y0 >= 0, np.minimum(occ, keep), occ); mat = np.where((d < 9) & (y0 >= 0) & (h[None] > 12), 3, mat)
+                    yy = y0 + 2; p = np.stack(np.broadcast_arrays(X[None], yy, Z[None]), -1)
+                    d = cv.field(p); keep = np.clip(d / 4 + .5, 0, 1); occ = np.where(y0 >= 0, np.minimum(occ, keep), occ); skin = (d < 9) & (y0 >= 0) & (h[None] > 12)
+                    mat = np.where(skin, np.where(mixn + .25*np.sin(yy/3.1) > .15, cv.mats[0], cv.mats[1]), mat); mat = np.where(skin & (y0 == 0) & (d < 4), np.where(mixn > .5, 12, 14), mat); mat = np.where((pool < 7) & (y0 <= 0) & (h[None] > 12), 12, mat)
+                    occ = np.where((y0 < 0) & (y0 >= -12), np.minimum(occ, np.clip(pool / 4 + .5, 0, 1)), occ)
                 o = np.round(occ * 255).astype(np.uint8); mat = np.where(o == 0, 0, mat)
                 wa = w[None] & (y0 < 0) & (o == 0) & (y0 >= -60); mat = np.where(wa, 1, mat); o = np.where(wa, np.where(y0 == -4, 34, 255), o).astype(np.uint8)
+                if near: wa = (pool < 0) & (y0 < 0) & (o == 0) & (y0 >= -12); mat = np.where(wa, 1, mat); o = np.where(wa, np.where(y0 == -4, 190, 255), o).astype(np.uint8)
                 if y0.min() < -60: deep = np.broadcast_to(y0 < -48, mat.shape); mat = np.where(deep, 0, mat); o = np.where(deep, 0, o).astype(np.uint8)
                 if mat.any(): out[(X0//128 + cx, cy, Z0//128 + cz)] = (mat.astype(np.uint8), o)
     return out
 
 # ================= objects =================
-DATA = dict(npcs=[], camps=[], ores=[], herbs=[], ghosts=[], targets=[], labels=[], rects=[], lines=[])
+DATA = dict(npcs=[], camps=[], ores=[], herbs=[], ghosts=[], targets=[], bosses=[], labels=[], rects=[], lines=[], elephants=[], cannons=[])
+def street(b):
+    """มุมหันหน้าร้านหาถนนที่ติดแปลง (ไม่มีถนนติดแปลง = None)"""
+    px, py = b.p[0]/2 + 384, b.p[2]/2 + 640; best = (17.5, None)
+    for y, a, c, w_ in ROAD_H:
+        if a < px < c and abs(py - y) - w_/2 < best[0]: best = (abs(py - y) - w_/2, 0 if y < py else 180)
+    for x, a, c, w_ in ROAD_V:
+        if a < py < c and abs(px - x) - w_/2 < best[0]: best = (abs(px - x) - w_/2, 90 if x < px else -90)
+    return best[1]
+def crossings(pts, pad=0):
+    """ช่วงที่ถนนข้ามน้ำ [(จุดเริ่ม, จุดจบ)] เป็นสตัด"""
+    s = [(a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n) for a, b in zip(pts, pts[1:]) for n in [max(1, int(math.dist(a, b)/2))] for i in range(n)] + [pts[-1]]; out = []; on = None
+    for i, p in enumerate(s):
+        w_ = is_water(*p)
+        if w_ and on is None: on = i
+        if not w_ and on is not None: out.append((s[max(0, on-1-pad)], s[min(len(s)-1, i+pad)])); on = None
+    return out
 def build(root):
+    new = not __import__('os').environ.get('OLDCITY')      # OLDCITY=1 = เมืองแบบเดิม ไว้เทียบหรือย้อนกลับ
+    if new: GR.install(); GR.STREET = street
     F = {n: Inst('Folder', n, root) for n in ('Walls', 'Palace', 'Temples', 'City', 'Bridges', 'Villages', 'Outskirts', 'Nature', 'Props', 'NPCs', 'Mounts', 'Vehicles', 'Cannons', 'Ores', 'Herbs', 'Caves', 'Labels')}
     occ = np.zeros((2600, 2000), bool)   # 1 px of the picture; offset 640,700
     OX, OY = 660, 700
     def res(x0, y0, x1, y1): occ[int(y0+OY):int(y1+OY)+1, int(x0+OX):int(x1+OX)+1] = True
     def at(folder, px, py, yaw=0, y=None): x, z = W((px, py)); return B(F[folder] if isinstance(folder, str) else folder, x, ground(x, z) if y is None else y, z, yaw)
+    HM = Image.new('L', (2000, 2600)); hd = ImageDraw.Draw(HM)       # บ้านตามผัง จองที่ไว้ก่อนทุกอย่าง
+    for q in PLAN['quads']: hd.polygon([(PX(*p)[0] + OX, PX(*p)[1] + OY) for p in q], fill=1)
+    for k_, x_, z_, w_, h_ in PLAN['backyards']: a_, b_ = PX(x_, z_); hd.rectangle([a_ - w_/4 + OX, b_ - h_/4 + OY, a_ + w_/4 + OX, b_ + h_/4 + OY], fill=1)
+    HM = np.asarray(HM) > 0; occ |= edt(~HM) < 2.2
+    def shift(px, py, r):       # จุดเดิมของสัตว์กับพาหนะ ถ้าชนบ้านในผังใหม่ ขยับไปที่ว่างใกล้สุด
+        r = r/2; i, j = int(px + OX), int(py + OY); R = int(r) + 1
+        if not HM[j-R:j+R+1, i-R:i+R+1].any(): return px, py
+        c = sorted((math.hypot(a, b), a, b) for a in range(-110, 111, 2) for b in range(-110, 111, 2))
+        for d_, a, b in c:
+            if not occ[j+b-R:j+b+R+1, i+a-R:i+a+R+1].any() and ground(*W((px + a, py + b))) < 1.5: moved.append((round(W((px, py))[0]), round(W((px, py))[1]), round(d_*2))); res(px + a - R, py + b - R, px + a + R, py + b + R); return px + a, py + b
+        print('  no room to shift', W((px, py))); return px, py
+    moved = []
     # reserve water, roads and special places
     big = np.zeros_like(occ); ys, xs = np.mgrid[0:2600, 0:2000]; ci = np.clip(((xs - OX - 384)*2 - X0)/C, 0, NX-1).astype(int); cj = np.clip(((ys - OY - 640)*2 - Z0)/C, 0, NZ-1).astype(int)
     near_w = dw < 3; occ |= near_w[cj, ci] | (edt(~(ROADIN | PATHM)) < 1.5)[cj, ci]
@@ -203,7 +237,7 @@ def build(root):
     for a in (-31, -21):
         for c in (-19, -9): fp.box(a, 19, c, 1, 12, 1, 0x6B3F20, 'Wood')
     K.flag(fp.at(30, 19, -18), 'siam', 30); K.crates(fp.at(26, 19, 0), 4); fp.sign(0, 14, -42.6, 30, 6, 'ป้อมเพชร', yaw=0)
-    for cx_, cz_, yw in ((-17.2, 37, 180), (0, 37, 180), (17.2, 37, 180), (43, 14, -90), (-43, 14, 90)): K.cannon(B(F['Cannons'], *fp.world(cx_, 19, cz_), yaw=yw))
+    for cx_, cz_, yw in ((-17.2, 37, 180), (0, 37, 180), (17.2, 37, 180), (43, 14, -90), (-43, 14, 90)): K.cannon(B(F['Cannons'], *fp.world(cx_, 19, cz_), yaw=yw)); DATA['cannons'].append(fp.world(cx_, 19, cz_))
     res(365, 1020, 475, 1110)
     for i, (dx, dz) in enumerate(((-60, 175), (0, 210), (70, 190), (140, 150), (-120, 150))): DATA['targets'].append((x + dx, z + dz))
     # ---- bridges over city canals ----
@@ -213,6 +247,8 @@ def build(root):
     for rx, a, b, w in ROAD_V:
         for cy_, x0, x1 in CAN_H:
             if a < cy_ < b and x0 < rx < x1: K.bridge(at('Bridges', rx, cy_, 0, 0), 26, w*2 - 2, 7, 13, brick=False)
+    for p, w_ in LANES:                       # สะพานเล็กของถนนรอบเมืองกับตรอก ข้ามคลอง
+        for a, b in crossings([W(q) for q in p], 8): L_ = math.dist(a, b); K.bridge(B(F['Bridges'], (a[0]+b[0])/2, 0, (a[1]+b[1])/2, math.degrees(math.atan2(b[0]-a[0], b[1]-a[1]))), L_ - 26, w_*2 - 2, 7, 13, brick=False); print('  lane bridge', [round(v) for v in a + b])
     # ---- palace ----
     px0, py0, px1, py1 = PALACE; cxp, czp = (px0+px1)/2, (py0+py1)/2; pw, ph = (px1-px0)*2, (py1-py0)*2; P = F['Palace']; WC = 0xE9E0CC
     def pwall(ax, ay, bx_, by_): L = math.hypot(bx_-ax, by_-ay)*2; yw = 0 if ay == by_ else 90; K.sema_wall(at('Palace', (ax+bx_)/2, (ay+by_)/2, yw, 0), L, 13, 3.4, WC, 'Plaster', gap=6.5)
@@ -253,9 +289,9 @@ def build(root):
     # ---- plaza and market ----
     M = F['City']
     for i in range(6):
-        for k in (0, 1): K.shop(at('City', 280 + i*10.5 + (0 if i < 5 else 0), 616 + k*96, 0 if k else 180), i + k*2)
-    for i in range(6): K.shop(at('City', 370 + i*13, 616, 180), i + 1); 
-    for i in range(3): K.shop(at('City', 370 + i*13, 712, 0), i + 3)
+        for k in (0, 1): K.shop(at('City', 280 + i*10.5 + (0 if i < 5 else 0), 616 + k*96, 0 if k else 180), i + k*2, i + k*3)
+    for i in range(6): K.shop(at('City', 370 + i*13, 616, 180), i + 1, (5, 0, 7, 1, 3, 2)[i])
+    for i in range(3): K.shop(at('City', 370 + i*13, 712, 0), i + 3, (4, 6, 5)[i])
     sala = at('City', 400, 645).model('Sala'); sala.box(0, -1, 0, 26, 3, 26, 0xB7A98C, 'Sandstone')
     for x_ in (-10, 10):
         for z_ in (-10, 10): sala.box(x_, 2, z_, 1.3, 12, 1.3, 0x7E1F1A, 'Wood')
@@ -265,20 +301,13 @@ def build(root):
     b = at('Labels', 352, 690); b.box(-5, -1, 0, .8, 9, .8, 0x4A2E1A, 'Wood'); b.box(5, -1, 0, .8, 9, .8, 0x4A2E1A, 'Wood'); b.sign(0, 7, 0, 15, 5, 'เกาะเมือง\nกรุงศรีอยุธยา')
     for t, q, yw in (('คลองประตูข้าวเปลือก', (468, 545), 90), ('คลองประตูข้าวเปลือก', (300, 447), 0), ('คลองฉะไกรใหญ่', (560, 447), 0), ('คลองฉะไกรใหญ่', (377, 770), 90), ('คูคลอง', (150, 600), 0), ('คูคลอง', (588, 700), 90)):
         b = at('Labels', *q, yw); b.box(0, -1, 0, .7, 4.4, .6, 0x4A2E1A, 'Wood'); b.sign(0, 4.4, 0, 9.5, 2.2, t)
-    # ---- houses inside the walls ----
+    # ---- houses of the city plan ----
     count = 0
-    for py in range(130, 1050, 5):
-        for px in range(112, 664, 5):
-            jx, jy = px + rnd.uniform(-1, 1), py; hw, hh = rnd.choice([(7.6, 7.6), (7.6, 7.6), (9.6, 9.6)]); r = (jx - hw, jy - hh, jx + hw, jy + hh)
-            if not big_in[int(jy+OY), int(jx+OX)] or not free(*r): continue
-            if not all(big_in[int(b_+OY), int(a_+OX)] for a_ in (r[0]-2, r[2]+2) for b_ in (r[1]-2, r[3]+2)): continue
-            res(*r)
-            if rnd.random() < .1: K.tree(at('Nature', jx, jy), rnd.choice(['mango', 'bodhi', 'palm']), .9); K.tree(at('Nature', jx + 6, jy + 5), 'banana', .8); continue
-            K.thai_house(at('City', jx, jy, rnd.choice([0, 90, 180, 270])), big=hw > 9); count += 1
-            if rnd.random() < .4: K.tree(at('Nature', jx + rnd.choice([-hw, hw]), jy + hh), rnd.choice(['banana', 'palm', 'mango', 'banana']), rnd.uniform(.7, .95))
-    for ry, a, b, w in ROAD_H[:4]:
+    for k_, x_, z_, ex, ez in PLAN['houses']: GR.home(F['Villages' if k_ in ('jp', 'pt') else 'City' if INS[int((z_-Z0)/C), int((x_-X0)/C)] else 'Outskirts'], k_, x_, z_, ex, ez); count += 1
+    for k_, x_, z_, w_, h_ in PLAN['backyards']: sites.backyard(B(F['City'], x_, 0, z_, 0), k_)
+    for ry, a, b, w in ROAD_H[:5]:
         for x_ in range(int(a) + 22, int(b) - 10, 62):
-            if big_in[int(ry+OY), int(x_+OX)] and all(abs(x_ - c[0]) > 14 for c in CAN_V): K.lamp(at('Props', x_, ry + w/2 + 1.5))
+            if big_in[int(ry+OY), int(x_+OX)] and all(abs(x_ - c[0]) > 14 for c in CAN_V) and not ROADIN[tuple(int(v) for v in cell(*W((x_, ry + w/2 + 1.5))))[::-1]]: K.lamp(at('Props', x_, ry + w/2 + 1.5))
     # ---- river bridges ----
     def big_bridge(a, b, w=24, deck=15, rise=46, brick=True):
         (x0, z0), (x1, z1) = W(a), W(b); L = math.hypot(x1-x0, z1-z0); yw = math.degrees(math.atan2(x1-x0, z1-z0)); K.bridge(B(F['Bridges'], (x0+x1)/2, 0, (z0+z1)/2, yw), L - 2*rise, w, deck, rise, brick=brick)
@@ -291,6 +320,9 @@ def build(root):
         return (x, y)
     n = shore(495, gates[0][0][1], 0, -1); w_ = shore(gates[1][0][0], 520, -1, 0); e = shore(gates[2][0][0], 520, 1, 0)
     big_bridge((495, gates[0][0][1] - 5), (495, n[1] - 14)); big_bridge((gates[1][0][0] - 5, 520), (w_[0] - 14, 520)); big_bridge((gates[2][0][0] + 5, 520), (e[0] + 14, 520))
+    for p in PATHS:                           # สะพานใหม่ของถนนนอกเมือง
+        for a, b in crossings([W(q) for q in p]):
+            L_ = math.dist(a, b); u = ((b[0]-a[0])/L_, (b[1]-a[1])/L_); g_ = 26 if L_ > 60 else 10; a, b = (a[0]-u[0]*g_, a[1]-u[1]*g_), (b[0]+u[0]*g_, b[1]+u[1]*g_); big_bridge(PX(*a), PX(*b), *((22, 15, 46, True) if L_ > 60 else (18, 8, 22, False))); print('  road bridge', [round(v) for v in a + b])
     big_bridge((140, 1180), (196, 1200), 16, 8, 26, False); big_bridge((330, 1252), (388, 1254), 16, 8, 26, False)
     DATA['bridge_ends'] = [n, w_, e]
     # ---- piers and boats ----
@@ -309,11 +341,11 @@ def build(root):
     boats = []
     for a, k in (((90, 655, -1, 0), 'Boat'), ((640, 655, 1, 0), 'Boat'), ((330, 1040, 0, 1), 'Boat'), ((150, 1060, 1, 0), 'Boat'), ((262, 1160, 0, -1), 'BigBoat'), ((455, 1240, 0, -1), 'BigBoat'), ((660, 1010, -1, 0), 'Boat'), ((420, 30, 0, 1), 'Boat'), ((735, 705, -1, 0), 'Boat'), ((10, 705, 1, 0), 'Boat')):
         s, q, yw = dock(*a); K.vehicle(B(F['Vehicles'], q[0], -2, q[1], yw), k); boats.append(q)
+    moored, boats_px = [], [(476, 545), (300, 590), (580, 620), (385, 800), (250, 640), (420, 455), (540, 735)]
     for (x_, y_) in ((476, 545), (300, 590), (580, 620), (385, 800), (250, 640), (420, 455), (540, 735)):
         v = 0 if any(abs(x_ - c[0]) < 2 for c in CAN_V) else 90; K.vehicle(at('Vehicles', x_, y_, v, -2), 'Boat')
     # ---- Japanese quarter ----
     V = 'Villages'
-    for x_, y_, yw, bg in ((40, 1140, 90, 0), (80, 1150, 90, 1), (140, 1130, 0, 1), (160, 1085, 0, 0), (120, 1062, 90, 0), (30, 1060, 0, 0), (12, 1100, 0, 0)): K.jp_house(at(V, x_, y_, yw), bg)
     K.torii(at(V, 62, 1052, 0)); K.torii(at(V, 100, 1090, 90), .6); g = at(V, 82, 1092, 90, 0); K.bridge(g, 34, 7, 4.5, 14, 0xC23B22, posts=False)
     for q in ((55, 1075), (110, 1085), (60, 1112), (108, 1108), (75, 1070), (130, 1100)): K.stone_lantern(at(V, *q))
     for q, k in (((50, 1088), 'sakura'), ((112, 1098), 'sakura'), ((90, 1115), 'sakura'), ((60, 1125), 'pine'), ((150, 1108), 'sakura'), ((20, 1085), 'pine'), ((8, 1130), 'bamboo'), ((0, 1120), 'bamboo'), ((175, 1105), 'pine'), ((95, 1070), 'sakura'), ((2, 1138), 'bamboo'), ((25, 1160), 'pine')): K.tree(at('Nature', *q), k, 1.1)
@@ -324,27 +356,23 @@ def build(root):
     for q in ((45, 100), (70, 122)): K.stone_lantern(at(V, *q))
     K.flag(at(V, 84, 92), 'japan', 20); res(-5, 70, 100, 150)
     # ---- Dutch quarter ----
-    K.dutch_house(at(V, 225, 1222, 0), 70, 30, 2); K.dutch_house(at(V, 285, 1215, 90), 62, 26, 2); K.dutch_house(at(V, 275, 1285, 90), 50, 22, 1); K.dutch_house(at(V, 210, 1290, 0), 40, 20, 1)
+    K.dutch_house(at(V, 238, 1205, 0), 70, 30, 2); K.dutch_house(at(V, 285, 1215, 90), 62, 26, 2); K.dutch_house(at(V, 275, 1285, 90), 50, 22, 1); K.dutch_house(at(V, 210, 1290, 0), 40, 20, 1)
     for q in ((255, 1192), (262, 1180), (310, 1200), (250, 1270), (300, 1265)): K.crates(at(V, *q), 6)
     K.flag(at(V, 255, 1235), 'dutch', 32); c = at(V, 262, 1202); c.box(0, -1, 0, 3, 22, 3, 0x5A3A22, 'Wood'); c.part(0, 21, -8, 1.4, 1.4, 22, 0x5A3A22, 'Wood', r=(12, 0, 0)); c.box(0, 9, -17, .2, 13, .2, 0x2B2B2B); c.box(0, 5, -17, 4, 4, 4, 0x9A6E3E, 'WoodPlanks')
     for q in ((235, 1262), (270, 1240), (300, 1243), (200, 1212)): K.lamp(at('Props', *q))
     res(170, 1145, 345, 1310)
     # ---- Portuguese quarter ----
-    for x_, y_, yw in ((400, 1235, 0), (425, 1300, 90), (465, 1310, 90), (505, 1300, 0), (500, 1250, 90), (405, 1280, 0), (440, 1335, 90), (485, 1340, 90)): K.pt_house(at(V, x_, y_, yw), rnd.choice([24, 28]), 18)
-    f = at(V, 455, 1282); f.cyl(0, -1, 0, 12, 3, 0xC9B48A, 'Sandstone'); f.cyl(0, 1.6, 0, 10.4, .5, 0x4F9BC4, 'Glass'); f.cyl(0, 0, 0, 1.8, 7, 0xC9B48A, 'Sandstone'); f.cyl(0, 6.4, 0, 5, .8, 0xF6F1E4, 'Plaster')
-    K.forge(at(V, 480, 1277, 90)); K.cannon(at('Cannons', 440, 1244, 0)); K.crates(at(V, 470, 1240), 5); K.flag(at(V, 435, 1262), 'portugal', 28)
-    for q in ((420, 1262), (445, 1295), (490, 1262)): K.lamp(at('Props', *q))
+    f = at(V, 435, 1284); f.cyl(0, -1, 0, 12, 3, 0xC9B48A, 'Sandstone'); f.cyl(0, 1.6, 0, 10.4, .5, 0x4F9BC4, 'Glass'); f.cyl(0, 0, 0, 1.8, 7, 0xC9B48A, 'Sandstone'); f.cyl(0, 6.4, 0, 5, .8, 0xF6F1E4, 'Plaster')
+    K.forge(at(V, 480, 1277, 90)); K.cannon(at('Cannons', 440, 1244, 0)); K.crates(at(V, 470, 1228), 5); K.flag(at(V, 435, 1269), 'portugal', 28)
+    for q in ((420, 1266), (437, 1300), (490, 1262)): K.lamp(at('Props', *q))
     res(385, 1220, 540, 1360)
     ch = at(V, 712, 1040, 0); K.church(ch); K.flag(at(V, 686, 1000), 'portugal', 28)
-    for x_, y_, yw in ((672, 1075, 0), (680, 1115, 90), (745, 1095, 0), (720, 1130, 90), (748, 1000, 0), (750, 1045, 0)): K.pt_house(at(V, x_, y_, yw))
     for i in range(6): q = at(V, 736 + (i % 3)*6, 1068 + (i//3)*7); q.box(0, -.5, 0, 2, 3.4, .6, 0x9A968C, 'Slate'); q.box(0, 2, 0, .5, 2.4, .5, 0x9A968C, 'Slate')
     for q in ((700, 985), (724, 985), (690, 1040)): K.lamp(at('Props', *q))
     res(655, 940, 765, 1145)
     # ---- Lopburi mining village, elephant kraal, Bang Saphan ----
-    for x_, y_, yw in ((400, -300, 0), (375, -275, 90), (420, -262, 0), (505, -275, 90), (530, -305, 0), (505, -322, 0), (560, -285, 90)): K.thai_house(at('Outskirts', x_, y_, yw), thatch=True)
     K.forge(at('Outskirts', 490, -292, 0)); K.crates(at('Outskirts', 440, -308), 6); res(355, -345, 580, -245); K.campfire(at('Outskirts', 440, -285))
     pr = at('Outskirts', 415, -330); K.prang(pr, .5, 0xA98B6B)
-    for x_, y_, yw in ((-300, 1270, 0), (-275, 1250, 90), (-240, 1260, 0), (-215, 1290, 90), (-300, 1310, 90)): K.thai_house(at('Outskirts', x_, y_, yw), thatch=True)
     K.campfire(at('Outskirts', -262, 1290)); K.crates(at('Outskirts', -275, 1300), 6); res(-330, 1230, -190, 1335)
     kr = at('Outskirts', 610, -30)
     for i in range(28):
@@ -369,110 +397,185 @@ def build(root):
         for i in range(8):
             a = i*2*math.pi/8 + .2
             if key == 'burma' and i in (0, 7) or key == 'khmer' and i in (2, 3) or key == 'lao' and i in (3, 4): continue
+            tx_, tz_ = -math.sin(a), math.cos(a)*40/42; pq = [W((q[0] + math.cos(a)*42 + tx_*s_, q[1] + math.sin(a)*40 + tz_*s_)) for s_ in range(-11, 12, 2)]      # รั้วค่ายไม่ขวางถนน
+            if any((ROADIN | PATHM)[int((z_ - Z0)/C), int((x_ - X0)/C)] for x_, z_ in pq): print('  camp fence opened for road', key, i); continue
             K.palisade(at(R_, q[0] + math.cos(a)*42, q[1] + math.sin(a)*40, math.degrees(math.atan2(math.cos(a), math.sin(a)))), 50)
         DATA['camps'].append(dict(kind=key, name=nm, pos=W(q), n=6, r=44)); res(q[0]-48, q[1]-46, q[0]+48, q[1]+46)
-    # ---- outside villages ----
-    def scatter(x0, y0, x1, y1, step, p, folder='Outskirts'):
-        k = 0
-        for py in np.arange(y0, y1, step*.86):
-            for px in np.arange(x0, x1, step):
-                jx, jy = px + rnd.uniform(-4, 4), py + rnd.uniform(-4, 4); r = (jx-12, jy-10, jx+12, jy+10); xw, zw = W((jx, jy))
-                if rnd.random() > p or not free(*r) or ground(xw, zw) > 1.5: continue
-                K.thai_house(at(folder, jx, jy, rnd.choice([0, 90, 180, 270])), thatch=rnd.random() < .75); res(*r); k += 1
-        return k
-    k = scatter(-85, 545, 25, 900, 34, .6) + scatter(735, 540, 860, 890, 34, .6) + scatter(230, -25, 480, 40, 34, .75) + scatter(530, 10, 640, 50, 34, .7)
+    # ---- new places ----
+    k = 0; sites.elephants(F, B); sites.ruin(F, B); sites.guard(F, B); sites.ferry(F, B); ex_ = next(x_ for x_ in range(440, 700, 2) if is_water(x_, 1700)); sites.port(F, B, ex_ + 4)
+    for x_, z_, a_, b_ in ((-1080, -1330, 90, 74), (-1470, -1800, 94, 86), (925, 930, 80, 68), (500, 1700, 60, 56), (287, 1180, 34, 30), (467, 1140, 34, 30)): q = PX(x_, z_); res(q[0]-a_/2, q[1]-b_/2, q[0]+a_/2, q[1]+b_/2)
+    for x_, z_, a_, b_ in masters.RES: q = PX(x_, z_); res(q[0]-a_/4, q[1]-b_/4, q[0]+a_/4, q[1]+b_/4)
     # ---- caves ----
-    CV = 'Caves'
-    def cave(rooms, tuns, kinds, seed):
-        for ri, (c_, r) in enumerate(rooms):
-            for i in range(12 if ri else 14):
-                a = i*2*math.pi/12 + rnd.uniform(-.2, .2); f = rnd.uniform(.74, .92); x_, z_ = c_[0] + math.cos(a)*r[0]*f, c_[2] + math.sin(a)*r[2]*f
-                while carve(np.array([x_, 7., z_])) > -5 and f > .3: f -= .05; x_, z_ = c_[0] + math.cos(a)*r[0]*f, c_[2] + math.sin(a)*r[2]*f
-                if any(caps(np.array([x_, 5., z_]), a_, b_, rr) < 3 for a_, b_, rr in tuns): continue
-                b = B(F[CV], x_, 0, z_, rnd.uniform(0, 360))
-                if i % 3 == 0:
-                    for j in range(4): b.cyl(0, j*3 - 1, 0, (5 - j*1.15), 3.2, shade(0x6F675D, .9 + j*.05), 'Slate')
-                elif i % 3 == 1: DATA['ores'].append((rnd.choices(kinds[0], kinds[1] if ri else kinds[2])[0], x_, z_))
-                else: K.rock(b, 1.2)
-            for i in range(8):
-                a = rnd.uniform(0, 6.28); f = rnd.uniform(.1, .6); x_, z_ = c_[0] + math.cos(a)*r[0]*f, c_[2] + math.sin(a)*r[2]*f; top = c_[1] + r[1]*math.sqrt(1 - f*f)
-                b = B(F[CV], x_, top, z_)
-                for j in range(3): b.cyl(0, -3*(j+1) + 1, 0, 4 - j*1.3, 3.2, shade(0x6F675D, .9), 'Slate', solid=False)
-            for i in range(4):
-                a = i*math.pi/2 + .5; b = B(F[CV], c_[0] + math.cos(a)*r[0]*.6, 0, c_[2] + math.sin(a)*r[2]*.6); b.box(0, -.5, 0, .6, 7, .6, 0x4A2E1A, 'Wood'); t = b.ball(0, 7.2, 0, 1.5, 0xFF9A3C, 'Neon', solid=False, shadow=False); Inst('Fire', 'Fire', t, size=3.0, heat=5.0); b.light(t, 0xFFC890, 48, .9, tag='AlwaysLight')
-        a_, b_, rr = tuns[0]; dx, dz = b_[0]-a_[0], b_[2]-a_[2]; L = math.hypot(dx, dz); yw = math.degrees(math.atan2(dx, dz))
-        for s in range(50, int(L) - 20, 36):
-            b = B(F[CV], a_[0] + dx*s/L, 0, a_[2] + dz*s/L, yw)
-            for k_ in (-1, 1): b.box(k_*14, -1, 0, 1.6, 17, 1.6, 0x5A3A22, 'Wood')
-            b.box(0, 15.4, 0, 31, 1.8, 1.8, 0x5A3A22, 'Wood'); t = b.box(12, 8, 0, 1.2, 1.8, 1.2, 0xFFC36B, 'Neon', solid=False); b.light(t, 0xFFC890, 34, .8, tag='AlwaysLight')
-            b.box(0, .02, 18, 5, .25, 36, 0x5A3A22, 'WoodPlanks', solid=False, shadow=False)
-    cave(LOP_ROOMS, LOP_TUN, (['copper', 'iron'], [.45, .55], [.8, .2]), 1); cave(BANG_ROOMS, BANG_TUN, (['tin', 'gold'], [.5, .5], [.85, .15]), 2)
-    OC = dict(copper=(0xC8743A, 'Metal'), iron=(0x8E8F98, 'Metal'), tin=(0xD5DBE0, 'Foil'), gold=(0xFFC93C, 'Foil'))
-    for i, (k_, x_, z_) in enumerate(DATA['ores']):
-        o = Inst('Model', 'Ore_%d' % i, F['Ores']).tag('Ore').attr(Ore=k_); b = B(o, x_, 0, z_, rnd.uniform(0, 360)); r = b.part(0, 1.6, 0, 6, 4.6, 5.4, 0x5F584F, 'Slate', r=(8, 0, 6), name='Rock'); o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
-        c, m = OC[k_]
-        for j in range(6): a = j*1.05; b.part(math.cos(a)*2.5, 1.8 + (j % 3)*1.1, math.sin(a)*2.3, 1.5, 1.9, 1.4, c, m, r=(j*31, j*47, j*17), name='Vein', solid=False)
-    DATA['camps'].append(dict(kind='cave', name='โจรเฝ้าถ้ำ', pos=(BANG_ROOMS[2][0][0], BANG_ROOMS[2][0][2]), n=5, r=45))
+    caves.build(F, DATA); BR = caves.BANG.rooms[2][0]; NR = caves.NAGA.rooms
+    DATA['camps'].append(dict(kind='cave', name='โจรเฝ้าถ้ำ', pos=(BR[0], BR[2]), n=5, r=45)); DATA['camps'].append(dict(kind='naga', name='ทหารผีเฝ้าถ้ำนาคา', pos=(NR[1][0][0], NR[1][0][2]), n=4, r=26)); DATA['camps'].append(dict(kind='naga', name='ทหารผีเฝ้าถ้ำนาคา', pos=(NR[0][0][0], NR[0][0][2]), n=3, r=30))
+    for id_, (q, r_) in BOSS_AT.items(): b = at(R_, *q); caves.arena(b, id_[5:], r_); DATA['bosses'].append((id_, *W(q), r_)); res(q[0]-r_/2-3, q[1]-r_/2-3, q[0]+r_/2+3, q[1]+r_/2+3)
+    DATA['bosses'].append(('boss_giant', NR[3][0][0], NR[3][0][2], 52))
     # ---- NPCs ----
     def npc(id_, name, title, px, py, yaw, y=None, **kw):
-        b = at('NPCs', px, py, yaw, y); m = K.person(b, id_, **kw); m.o.tag('NPC').attr(NpcId=id_, DisplayName=name, Title=title); DATA['npcs'].append((id_, name, title, *[round(v, 1) for v in b.p]))
-    npc('market', 'ยายจัน', 'แม่ค้าตลาดกลางเมือง', 352, 676, 180, cloth=0x2F6B5E, top=0xD9A441, hair=0x8A857E, sash=0xB5432E)
-    npc('smith', 'ช่างเหล็กมั่น', 'ช่างตีอาวุธ', 432, 690, 180, cloth=0x3A2A20, prop='hammer')
+        b = at('NPCs', px, py, yaw, y); m = K.person(b, id_, folk=id_, **kw); D.corner(id_, b); m.o.tag('NPC').attr(NpcId=id_, DisplayName=name, Title=title); DATA['npcs'].append((id_, name, title, *[round(v, 1) for v in b.p]))
+    D.granny_stall(at('City', 367, 678, 90)); npc('market', 'ยายจัน', 'แม่ค้าตลาดกลางเมือง', 367.2, 678, 90, cloth=0x2F6B5E, top=0xD9A441, hair=0x8A857E, sash=0xB5432E)
+    npc('smith', 'ช่างเหล็กมั่น', 'ช่างตีอาวุธ', 436.2, 703, 0, cloth=0x3A2A20, prop='hammer')
     npc('palace', 'ออกญาเสนา', 'ขุนนางวังหลวง', 354, 427, 180, cloth=0x7E1F1A, top=0xF1ECDF, hat='lomphok', sash=K.GOLD)
-    npc('monk', 'พระอาจารย์คง', 'ผู้สอนอาคมสายขาว', 520, 668, 90, cloth=0xD9801F, top=0xD9801F, robe=True, hair=None)
+    npc('monk', 'พระอาจารย์คง', 'ผู้สอนอาคมสายขาว', 521, 673, 90, y=1.2, cloth=0xD9801F, top=0xD9801F, robe=True, hair=None)
     npc('fort', 'ขุนศรปืนไฟ', 'นายป้อมเพชร', 412, 1078, 180, y=19, cloth=0x7E1F1A, top=0x2D3F6B, hat='wide', hatc=0x7E1F1A, prop='spear')
-    npc('japan', 'มาซามูเนะ เคน', 'ช่างดาบญี่ปุ่น', 116, 1140, 0, cloth=0x2D3550, top=0x3C4A72, robe=True, hat='topknot', skin=0xE0B088, prop='hammer')
+    npc('japan', 'มาซามูเนะ เคน', 'ช่างดาบญี่ปุ่น', 121.2, 1158, 0, cloth=0x2D3550, top=0x3C4A72, robe=True, hat='topknot', skin=0xE0B088, prop='hammer')
     npc('dutch', 'ฟาน เดอร์ แมร์', 'พ่อค้าฮอลันดา', 248, 1246, 180, cloth=0x2B2B33, top=0x2B2B33, hat='wide', hatc=0x1D1D22, skin=0xEBC3A0, hair=0xB8792E)
     npc('portugal', 'ดูอาร์เต', 'ช่างหล่อปืนโปรตุเกส', 468, 1268, 0, cloth=0x6B3A22, top=0xE9DFC8, hat='wide', hatc=0x7B2F2A, skin=0xE3B791)
-    npc('priest', 'บาทหลวงมิเกล', 'โบสถ์โปรตุเกส', 700, 994, 0, cloth=0x1E1B1B, top=0x1E1B1B, robe=True, skin=0xE3B791, sash=0xF1ECDF)
+    npc('priest', 'บาทหลวงมิเกล', 'โบสถ์โปรตุเกส', 688, 994, 0, cloth=0x1E1B1B, top=0x1E1B1B, robe=True, skin=0xE3B791, sash=0xF1ECDF)
     npc('lopburi', 'ผู้ใหญ่ทอง', 'หัวหน้าเหมืองลพบุรี', 446, -278, 180, cloth=0x4A5A32, hat='cone')
     npc('bang', 'นายพุ่ม', 'คนหาทองบางสะพาน', -254, 1284, 180, cloth=0x5A3A22, hat='cone')
     npc('mahout', 'ครูบาช้าง', 'หมอช้างแห่งเพนียด', 566, -14, 90, cloth=0x7E1F1A, sash=0xF1ECDF, prop='spear')
-    npc('north', 'กำนันสิน', 'บ้านฝั่งเหนือ', 482, 12, 180, cloth=0x2F4F6B, top=0xE9DFC8, hat='cone')
+    npc('north', 'กำนันสิน', 'บ้านฝั่งเหนือ', 481, 20, 180, cloth=0x2F4F6B, top=0xE9DFC8, hat='cone')
     npc('shaman', 'หมอผีดำ', 'ผู้สอนอาคมสายดำ', -136, 326, 180, cloth=0x1B1420, top=0x2A1B33, robe=True, hair=0xD8D4CC, prop='staff')
-    for x_, y_, c_, t_ in ((300, 640, 0x8C2F2A, None), (318, 655, 0x2F6B5E, 0xD9A441), (410, 625, 0x3D5F88, None), (385, 690, 0x7B3F61, 0xE9C7B0), (500, 540, 0x8C2F2A, None), (350, 560, 0x5A6B2F, None), (440, 520, 0x2D3F6B, 0xC9793A), (190, 520, 0x7E1F1A, None), (600, 520, 0x2F6B5E, 0xF1ECDF), (430, 860, 0x5A3A22, None), (530, 690, 0xD9801F, 0xD9801F)):
-        K.person(at('NPCs', x_, y_ + 6, rnd.uniform(0, 360)), 'Villager', cloth=c_, top=t_, hat='cone' if rnd.random() < .4 and c_ != 0xD9801F else None, robe=c_ == 0xD9801F, hair=None if c_ == 0xD9801F else 0x1E1512)
-    for x_, y_, yw in ((334, 443, 180), (356, 443, 180), (485, 126, 0), (506, 126, 0), (118, 512, 90), (118, 529, 90), (640, 512, -90), (640, 529, -90)): K.person(at('NPCs', x_, y_, yw), 'Guard', cloth=0x7E1F1A, top=0xB3261E, hat='wide', hatc=0x7E1F1A, prop='spear')
+    npc('herder', 'ควาญบุญมี', 'หัวหน้าหมู่บ้านเลี้ยงช้าง', *PX(-1048, -1352), -90, cloth=0x3D5F88)
+    npc('port', 'เจ้าสัวเฮง', 'พ่อค้าท่าสำเภา', *PX(ex_-48, 1728), 90, y=.6, cloth=0x7B3F61)
+    for id_, nm_, ti_, x_, z_, yw_, y_ in masters.build(F, B, ground, lambda x, z: 1.2): npc(id_, nm_, ti_, *PX(x_, z_), yw_, y=y_)      # อาจารย์ 8 คน
+    DATA['herd'] = (-1080, -1330); cx_ = min(next(x_ for x_ in range(420, 700, 2) if is_water(x_, z_)) for z_ in range(1590, 1640, 6)) - 42; DATA['cartSpot'] = (cx_, 1612); print('  port cart', cx_, ex_)
+    for _ in range(22): rnd.random()          # keeps later random placements where they were
+    def folk(kind, px, py, yaw, cloth=0x8C2F2A, top=None, y=None, dz=0, dy=0, **kw): K.person(at('NPCs', px, py, yaw, y).at(0, dy, dz), 'Villager', folk=kind, cloth=cloth, top=top, **kw)
+    for kind, px, py, yw in (('vendor1', 280, 616, 180), ('vendor2', 301, 616, 180), ('vendor3', 322, 616, 180), ('vendor4', 370, 616, 180), ('vendor1', 396, 616, 180), ('vendor2', 422, 616, 180), ('vendor3', 290.5, 712, 0), ('vendor4', 311.5, 712, 0), ('vendor2', 383, 712, 0)): folk(kind, px, py, yw, 0x2F6B5E, 0xD9A441, dz=1, dy=1.2)
+    for kind, px, py, yw in (('farmer', 306, 653, -90), ('china', 308.6, 653, 90), ('cloth', 353, 560, 180), ('dancer', 353, 562.6, 0), ('sweep', 372, 652, 40), ('sweep', 440, 527, 180), ('novice', 532, 688, 200), ('novice', 534, 420, 90), ('boxer', 600, 528, -90), ('doctor', 602.6, 528, 90)): folk(kind, px, py, yw, 0x3D5F88, None if kind != 'novice' else 0xD9801F)
+    for i, (x_, y_, yw) in enumerate(((334, 443, 180), (356, 443, 180), (485, 126, 0), (506, 126, 0), (118, 512, 90), (118, 529, 90), (640, 512, -90), (640, 529, -90))): K.person(at('NPCs', x_, y_, yw), 'Guard', cloth=0x7E1F1A, top=0xB3261E, hat='wide', hatc=0x7E1F1A, prop='spear', folk='g%d' % (16, 13, 15, 14)[i//2])
     # ---- mounts, carriages ----
     def mount(kind, px, py, yaw):
-        b = at('Mounts', px, py, yaw); m = K.horse(b, rnd.choice([0x7A4B2B, 0x4A3022, 0xB98A5A, 0xE4DBCB])) if kind == 'Horse' else K.elephant(b); m.o.tag('Mount').attr(Kind=kind)
-        if kind == 'Horse': q = b.at(0, 0, -7.5); q.box(-3, -1, 0, .7, 4.5, .7, 0x5A3A22, 'Wood'); q.box(3, -1, 0, .7, 4.5, .7, 0x5A3A22, 'Wood'); q.box(0, 2.6, 0, 7, .5, .5, 0x5A3A22, 'Wood')
-    for i in range(3): mount('Horse', 284 + i*8, 664 - 0, 0)
-    for q in ((480, 24, 0), (20, 536, 90), (742, 536, -90), (140, 1108, 0), (320, 1262, 0), (690, 962, 0), (520, -262, 0), (-228, 1318, 0), (512, 140, 0)): mount('Horse', *q)
-    for q in ((450, 640, 90), (590, -30, 90), (612, -14, 180), (385, 426, 90)): mount('Elephant', *q)
-    for k_, q in (('Carriage', (320, 716 - 14, -90)), ('Cart', (300, 716 - 14, -90)), ('Carriage', (520, 520, 90)), ('Cart', (478, -258, 180)), ('Cart', (-240, 1322, -140)), ('Carriage', (320, 1240, 90))): K.vehicle(at('Vehicles', *q), k_)
+        px, py = shift(px, py, 9 if kind[:3] == 'Ele' else 6); b = at('Mounts', px, py, yaw); m = K.horse(b, rnd.choice([0x6E3D25, 0x4A2C1E, 0xB98A5A, 0xE4DBCB])) if kind == 'Horse' else K.horse(b, war=True) if kind == 'WarHorse' else animals.build(b, kind); m.o.tag('Mount').attr(Kind=kind)
+        if kind[:8] == 'Elephant': DATA['elephants'].append((b.p[0], b.p[2]))
+        if 'Horse' in kind: q = b.at(0, 0, -8); q.box(-3, -1, 0, .7, 4.5, .7, 0x5A3A22, 'Wood'); q.box(3, -1, 0, .7, 4.5, .7, 0x5A3A22, 'Wood'); q.box(0, 2.6, 0, 7, .5, .5, 0x5A3A22, 'Wood')
+    for i in range(3): mount('Horse', 278 + i*8, 653, 0)
+    for q in ((302, 653, 0), (472, 24, 0)): mount('WarHorse', *q)
+    for q in ((480, 24, 0), (20, 536, 90), (742, 536, -90), (140, 1108, 0), (320, 1262, 0), (690, 962, 0), (520, -262, 0), (-228, 1318, 0), (522, 140, 0)): mount('Horse', *q)
+    # แบบใหม่จาก animals.py: (x, z เป็นสตัด, หันหน้า) จุดเหล่านี้ตรวจใน Studio แล้วว่าว่าง ไม่ทับถนน น้ำ หรือสิ่งก่อสร้าง
+    for kind, x_, z_, yw in (('Horse3', 560, 770, 0), ('Horse4', -90, -450, 0), ('Horse5', 304, -139, 0), ('Horse6', 144, -1270, 0), ('Horse7', -288, 1189, 0), ('Horse8', 40, 790, 0), ('Horse9', -198, 122, 0), ('Horse10', -560, 1020, 0), ('Horse11', -1014, -594, 0), ('Horse12', 30, -420, 0), ('Horse13', -105, 214, 0), ('Horse14', -687, -1013, 0),
+        ('Elephant1', 412, -1340, 60), ('Elephant2', 130, 0, 90), ('Elephant3', 140, -449, 180), ('Elephant4', 300, -1640, 120), ('Elephant5', 150, 760, 90), ('Elephant6', 330, -500, 180), ('Elephant7', 380, -1290, 30), ('Elephant8', -1042, -658, -90),
+        ('Buffalo1', -900, 300, -60), ('Buffalo2', 860, 320, 60), ('Buffalo3', -996, 558, -90), ('Buffalo4', -1046, -560, -90), ('Buffalo5', 120, 800, 180), ('Buffalo6', 558, -1420, 140), ('Buffalo7', 51, 165, 90), ('Buffalo8', 930, -820, 30)): mount(kind, x_/2 + 384, z_/2 + 640, yw)
+    for k_, q in (('Carriage', (320, 716 - 14, -90)), ('Cart', (300, 716 - 14, -90)), ('Carriage', (520, 520, 90)), ('Cart', (478, -258, 180)), ('Cart', (-240, 1322, -140)), ('Carriage', (320, 1240, 90)), ('Cart', (*PX(cx_, 1612), 90))): K.vehicle(at('Vehicles', *shift(q[0], q[1], 9), q[2]), k_)
+    print('  moved off houses', moved)
     # ---- herbs ----
     n = 0
-    while n < 34:
-        px, py = rnd.uniform(130, 640), rnd.uniform(150, 1000)
-        if n > 20: px, py = rnd.choice([(rnd.uniform(-80, 40), rnd.uniform(300, 900)), (rnd.uniform(740, 900), rnd.uniform(200, 900))])
-        x_, z_ = W((px, py))
-        if occ[int(py+OY), int(px+OX)] or is_water(x_, z_): continue
-        o = Inst('Model', 'Herb', F['Herbs']).tag('Herb'); b = B(o, x_, ground(x_, z_), z_); r = b.ball(0, .9, 0, 1.2, 0x9BE35A, 'Neon', solid=False, name='Bud'); o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
+    for x_, z_ in PLAN['herbs']:
+        DATA['herbs'].append((x_, z_)); o = Inst('Model', 'Herb_%d' % n, F['Herbs']).tag('Herb'); b = B(o, x_, ground(x_, z_), z_); r = b.ball(0, .9, 0, 1.2, 0x9BE35A, 'Neon', solid=False, name='Bud'); o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
         for a in range(4): b.part(math.sin(a*1.57)*.8, .6, math.cos(a*1.57)*.8, .7, .2, 1.8, 0x3F8A3A, 'LeafyGrass', r=(-25, a*90, 0), solid=False)
         n += 1
-    # ---- wild trees ----
-    n = 0
-    for _ in range(9000):
-        if n >= 620: break
-        px, py = rnd.uniform(-600, 1110), rnd.uniform(-600, 1760); x_, z_ = W((px, py)); i, j = cell(x_, z_); i, j = int(i), int(j)
-        if occ[int(py+OY), int(px+OX)] or WATER[j, i] or I[j, i] or MTN[j, i] or paddy[j, i] or H[j, i] > 60: continue
-        kind = rnd.choices(['mango', 'palm', 'bamboo', 'banana', 'bodhi'], [.42, .24, .12, .12, .1])[0]; K.tree(at('Nature', px, py, rnd.uniform(0, 360)), kind, rnd.uniform(.85, 1.5)); occ[int(py+OY)-7:int(py+OY)+8, int(px+OX)-7:int(px+OX)+8] = True; n += 1
+    # ---- crocodiles ---- ฝั่งดินว่างริมแม่น้ำนอกเมือง (เงื่อนไขยันต์จระเข้)
+    crocs = []
+    for px, py in CROC_AT:
+        best = None
+        for dx in range(-60, 61, 3):
+            for dy in range(-60, 61, 3):
+                q = (px + dx, py + dy); x_, z_ = W(q)
+                if is_water(x_, z_) or ground(x_, z_) > 2.5: continue
+                ix, iy = int(q[0]+OX), int(q[1]+OY)
+                if occ[iy-4:iy+5, ix-4:ix+5].any(): continue
+                if not any(is_water(x_ + 24*math.cos(a), z_ + 24*math.sin(a)) for a in np.arange(0, 6.3, .4)): continue
+                if best is None or math.hypot(dx, dy) < best[0]: best = (math.hypot(dx, dy), q)
+        if best: crocs.append(W(best[1])); DATA['camps'].append(dict(kind='croc', name='จระเข้ริมแม่น้ำ', pos=W(best[1]), n=3, r=8)); q = best[1]; res(q[0]-9, q[1]-9, q[0]+9, q[1]+9)
+    print('crocodile banks', crocs)
+    # ---- trees of the plan ----
+    n = 0; TR = random.Random(515); lim = int(os.environ.get('TREES', 1900)); T_ = PLAN['trees']; city = [t for t in T_ if INS[int((t[1]-Z0)/C), int((t[0]-X0)/C)]]; rest = [t for t in T_ if t not in city]; TR.shuffle(rest)
+    for x_, z_, r_ in city + rest[:max(0, lim - len(city))]:
+        px, py = PX(x_, z_); i, j = (int(v) for v in cell(x_, z_))
+        if occ[int(py+OY), int(px+OX)] or WATER[j, i] or MTN[j, i] or paddy[j, i] or H[j, i] > 60: continue
+        inner = INS[j, i]; kind = TR.choices(['mango', 'palm', 'bamboo', 'banana', 'bodhi', 'golden', 'flame', 'frangipani'], [.34, .16, .02, .2, .04, .08, .08, .08] if inner else [.44, .2, .12, .08, .1, .02, .03, .01])[0]
+        K.tree(at('Nature', px, py, TR.uniform(0, 360)), kind, r_/11*TR.uniform(.85, 1.05) if inner else min(1.5, r_/11*TR.uniform(.9, 1.15))); q_ = 4 if inner else 6; occ[int(py+OY)-q_:int(py+OY)+q_+1, int(px+OX)-q_:int(px+OX)+q_+1] = True; n += 1
+    LS = [(x_, z_) for x_ in range(-1700, -560, 20) for z_ in range(-2050, -860, 20) if 330 < math.dist((x_, z_), (-1080, -1330)) < 760 and not is_water(x_, z_) and ground(x_, z_) < 9 and not occ[int(PX(x_, z_)[1]+OY)-6:int(PX(x_, z_)[1]+OY)+7, int(PX(x_, z_)[0]+OX)-6:int(PX(x_, z_)[0]+OX)+7].any()]; TR.shuffle(LS); DATA['lost'] = []
+    for q in LS:
+        near_ = sum(math.dist(q, t[:2]) < 90 for t in T_)
+        if near_ > 8 and all(math.dist(q, o) > 260 for o in DATA['lost']) and len(DATA['lost']) < 6: DATA['lost'].append(q)
+    print('  lost elephants', DATA['lost'])
     # ---- ghost haunts ----
-    DATA['ghosts'] = [('krasue', *W((-60, 640))), ('krasue', *W((800, 900))), ('krasue', *W((-150, 860))), ('krahang', *W((-180, 420))), ('krahang', *W((930, 420))), ('tani', *W((-40, 960))), ('tani', *W((880, 700))), ('tani', *W((600, 40))), ('pret', *W((880, 330))), ('pret', *W((-90, 390))), ('takian', *W((560, -90))), ('takian', *W((-60, 1090)))]
-    for k_, x_, z_ in DATA['ghosts']:
+    OLD_ = [('krasue', *W((-60, 640))), ('krasue', *W((800, 900))), ('krasue', *W((-150, 860))), ('krahang', *W((-180, 420))), ('krahang', *W((930, 420))), ('tani', *W((-40, 960))), ('tani', *W((880, 700))), ('tani', *W((600, 40))), ('pret', *W((880, 330))), ('pret', *W((-90, 390))), ('takian', *W((560, -90))), ('takian', *W((-60, 1090)))]
+    # จุดที่ผีสุ่มเกิดได้: ดินแห้งโล่งนอกเมือง ห่างหมู่บ้าน น้ำ คนให้เควส และลานบอส   far = ไกลเมือง (เปรตยักษ์)
+    dc_, dv_, dw_ = edt(~I) * C, edt(~arr(VILL)) * C, edt(~WATER) * C; SP_ = [(x_, z_) for x_ in range(int(X0) + 260, int(X0 + NX*C) - 259, 24) for z_ in range(int(Z0) + 260, int(Z0 + NZ*C) - 259, 24)]; random.Random(77).shuffle(SP_); DATA['ghosts'] = []
+    keep_ = [(n_[3], n_[5]) for n_ in DATA['npcs']] + [b_[1:3] for b_ in DATA['bosses']]
+    for x_, z_ in SP_:
+        i, j = (int(v) for v in cell(x_, z_)); px, py = PX(x_, z_); iy, ix = int(py+OY), int(px+OX)
+        if dc_[j, i] < 150 or dv_[j, i] < 60 or dw_[j, i] < 44 or MTN[j, i] or paddy[j, i] or H[j-3:j+4, i-3:i+4].max() - H[j-3:j+4, i-3:i+4].min() > 5 or occ[max(0, iy-7):iy+8, max(0, ix-7):ix+8].any(): continue
+        if any(math.dist((x_, z_), q) < 130 for q in keep_) or any(math.dist((x_, z_), g_[:2]) < 90 for g_ in DATA['ghosts']): continue
+        DATA['ghosts'].append((x_, z_, 1 if dc_[j, i] > 800 and dv_[j, i] > 130 else 0))
+    print('  ghost ground', len(DATA['ghosts']), 'far', sum(g_[2] for g_ in DATA['ghosts']))
+    for k_, x_, z_ in OLD_:      # กอกล้วยและต้นตะเคียนผูกผ้า เป็นฉากอย่างเดียว
         if k_ == 'tani':
             for i in range(5): a = i*1.26; b = B(F['Nature'], x_ + math.cos(a)*12, ground(x_ + math.cos(a)*12, z_ + math.sin(a)*12), z_ + math.sin(a)*12); K.tree(b, 'banana', 1.3)
-        if k_ == 'takian': b = B(F['Nature'], x_ + 10, ground(x_ + 10, z_), z_); K.tree(b, 'bodhi', 1.2); b.box(0, 5, -4.6*.6, 5.6, 1.4, 5.2, 0xD94A6A, 'Fabric', solid=False)
+        if k_ == 'takian': b = B(F['Nature'], x_ + 10, ground(x_ + 10, z_), z_); K.tree(b, 'bodhi', 1.2); b.box(0, 5, -4.6*.6, 5.6, 1.4, 5.2, 0xD94A6A, 'Fabric', solid=False, name='TakianCloth')
     # ---- map data ----
     sp = W((350, 706)); DATA['spawn'] = sp
-    DATA['labels'] = [(t, *W(q)) for t, q in (('พระราชวังหลวง', (362, 310)), ('วัดพระศรีสรรเพชญ์', (577, 340)), ('วัดมหาธาตุ', (541, 660)), ('ตลาดกลางเมือง', (365, 664)), ('ป้อมเพชร', (420, 1060)), ('หมู่บ้านญี่ปุ่น', (95, 1110)), ('หมู่บ้านฮอลันดา', (255, 1230)), ('หมู่บ้านโปรตุเกส', (455, 1285)), ('โบสถ์โปรตุเกส', (712, 1040)), ('สวนญี่ปุ่น', (50, 108)), ('เพนียดช้าง', (610, -30)), ('ถ้ำลพบุรี', (460, -400)), ('ถ้ำบางสะพาน', (-370, 1395)), ('โบราณสถานร้าง', (870, 255)), ('ป่าช้า', (-125, 335)), ('ค่ายพม่า', (-262, 700)), ('ค่ายขเมร', (938, 60)), ('ค่ายลาว', (610, -240)), ('แม่น้ำลพบุรี', (300, 75)), ('แม่น้ำเจ้าพระยา', (75, 800)), ('แม่น้ำป่าสัก', (690, 800)))]
+    DATA['labels'] = [(t, *W(q)) for t, q in (('พระราชวังหลวง', (362, 310)), ('วัดพระศรีสรรเพชญ์', (577, 340)), ('วัดมหาธาตุ', (541, 660)), ('ตลาดกลางเมือง', (365, 664)), ('ป้อมเพชร', (420, 1060)), ('หมู่บ้านญี่ปุ่น', (95, 1110)), ('หมู่บ้านฮอลันดา', (255, 1230)), ('หมู่บ้านโปรตุเกส', (455, 1285)), ('โบสถ์โปรตุเกส', (712, 1040)), ('สวนญี่ปุ่น', (50, 108)), ('เพนียดช้าง', (610, -30)), ('บ้านฝั่งเหนือ', (440, 10)), ('ถ้ำลพบุรี', (460, -400)), ('ถ้ำบางสะพาน', (-370, 1395)), ('ถ้ำนาคา', (930, 1345)), ('ผาเสือดำ', (735, -290)), ('ทัพหลวงพม่า', (-420, 650)), ('โบราณสถานร้าง', (870, 255)), ('ป่าช้า', (-125, 335)), ('ค่ายพม่า', (-262, 700)), ('ค่ายขเมร', (938, 60)), ('ค่ายลาว', (610, -240)), ('หมู่บ้านเลี้ยงช้าง', PX(-1080, -1330)), ('วัดร้างกลางป่า', PX(-1470, -1800)), ('ด่านทหาร', PX(925, 930)), ('ท่าสำเภา', PX(500, 1700)), ('แพข้ามฟาก', PX(380, 1160)), ('แม่น้ำลพบุรี', (300, 75)), ('แม่น้ำเจ้าพระยา', (75, 800)), ('แม่น้ำป่าสัก', (690, 800)))]
     for r, c_ in ((PALACE, 'palace'), (WAT, 'temple'), (MAHATHAT, 'temple'), (PLAZA, 'plaza')): a, b_ = W(r[:2]), W(r[2:]); DATA['rects'].append((c_, a[0], a[1], b_[0]-a[0], b_[1]-a[1]))
     for y_, a, b_, w in ROAD_H: DATA['lines'].append((*W((a, y_)), *W((b_, y_)), w*2))
     for x_, a, b_, w in ROAD_V: DATA['lines'].append((*W((x_, a)), *W((x_, b_)), w*2))
     for p in PATHS:
         for a, b_ in zip(p, p[1:]): DATA['lines'].append((*W(a), *W(b_), 16))
     for a, b_ in (((495, 112), (495, 28)), ((106, 520), (12, 520)), ((652, 520), (748, 520))): DATA['lines'].append((*W(a), *W(b_), 22))
+    # ---- decoration: flowers, lotus, reeds, banners (uses K.rd so nothing above moves) ----
+    rd = K.rd
+    def dry(px, py, m=2): x_, z_ = W((px, py)); i, j = cell(x_, z_); return dw[int(j), int(i)] > m
+    k_ = 0
+    for _ in range(9000):                       # bushes and flowers in free corners of the city
+        if k_ >= 260: break
+        px, py = rd.uniform(125, 650), rd.uniform(140, 1040)
+        if not big_in[int(py+OY), int(px+OX)] or not free(px-1.5, py-1.5, px+1.5, py+1.5): continue
+        K.bush(at('Nature', px, py, rd.uniform(0, 360)), rd.uniform(.7, 1.25), rd.choice(K.BLOOM) if rd.random() < .6 else None); k_ += 1
+    for p, w_ in LANES:
+        for a, b_ in zip(p, p[1:]): DATA['lines'].append((*W(a), *W(b_), w_*2))
+    for y_, a, b_, w in ROAD_H[:5]:             # flowering trees along the wide roads
+        for x_ in range(int(a) + 40, int(b_) - 20, 48):
+            q = (x_, y_ - w/2 - 5)
+            if big_in[int(q[1]+OY), int(q[0]+OX)] and dry(*q) and free(q[0]-3, q[1]-3, q[0]+3, q[1]+1): K.tree(at('Nature', *q), rd.choice(('golden', 'frangipani', 'flame')), .72); res(q[0]-4, q[1]-4, q[0]+4, q[1]+2)
+    n_ = 0
+    for _ in range(6000):                       # lotus along the canal edges, reeds on the river banks
+        if n_ >= 120: break
+        if rd.random() < .5: y_, a, b_ = rd.choice(CAN_H); q = (rd.uniform(a + 12, b_ - 12), y_ + rd.choice((-1, 1))*rd.uniform(3.2, 4.4))
+        else: x_, a, b_ = rd.choice(CAN_V); q = (x_ + rd.choice((-1, 1))*rd.uniform(3.2, 4.4), rd.uniform(a + 12, b_ - 12))
+        if not is_water(*W(q)) or any(abs(q[1] - r[0]) < r[3]/2 + 4 for r in ROAD_H) or any(abs(q[0] - r[0]) < r[3]/2 + 4 for r in ROAD_V): continue
+        K.lotus(at('Nature', *q, rd.uniform(0, 360), -.45)); n_ += 1
+    for c_, rx, ry in (((82, 1092), 20, 10), ((55, 118), 13, 7)):
+        for i in range(7): a = rd.uniform(0, 6.28); f = rd.uniform(.4, .9); q = (c_[0] + math.cos(a)*rx*f, c_[1] + math.sin(a)*ry*f); K.lotus(at('Nature', *q, 0, -.45)) if is_water(*W(q)) else None
+    n_ = 0
+    for _ in range(30000):
+        if n_ >= 130: break
+        px, py = rd.uniform(-60, 860), rd.uniform(-60, 1300); x_, z_ = W((px, py)); i, j = cell(x_, z_)
+        if not 1 <= dw[int(j), int(i)] < 2.2 or CAN[int(j), int(i)] or I[int(j), int(i)] or PATHM[int(j)-4:int(j)+5, int(i)-4:int(i)+5].any(): continue
+        K.reeds(at('Nature', px, py)); n_ += 1
+    for i, y_ in enumerate(range(622, 690, 16)):        # festival banners on the market road (carts park and turn at 702)
+        for sg in (-1, 1): K.tung(at('Props', 345 + sg*10.5, y_, 0 if sg > 0 else 180), (0xB3261E, 0xD9912B, 0x7B3F61)[i % 3])
+    pz = B(F['Props'], *W((365, 664))[:1], 0, W((365, 664))[1])
+    for x0_, z0_, x1_, z1_ in ((-160, -70, -120, -34), (-120, -34, -160, 6), (24, -70, 66, -66), (66, -66, 108, -70), (24, 66, 66, 60), (66, 60, 108, 66)): K.bunting(pz, x0_, z0_, x1_, z1_)
+    for x0_, y0_, x1_, y1_ in LAWNS:                    # palace and temple gardens
+        for x_ in np.arange(x0_ + 3, x1_ - 2, 6.5):
+            for y_ in (y0_ + 1.5, y1_ - 1.5): K.bush(at('Nature', x_, y_), .75, rd.choice((0xF4F0E6, 0xE8517A, 0xF2B632)) if rd.random() < .5 else None)
+        for i in range(2): K.tree(at('Nature', x0_ + (x1_-x0_)*(.3 + .4*i), (y0_+y1_)/2 + rd.uniform(-4, 4)), rd.choice(('frangipani', 'golden', 'frangipani')), rd.uniform(.6, .8))
+    for q in ((338, 420), (352, 420), (338, 405), (352, 405), (338, 390), (352, 390), (338, 350), (352, 350)): K.flower_pot(at('Palace', *q)); K.bush(at('Nature', q[0] + (4 if q[0] > 345 else -4), q[1]), .9, 0xF4F0E6)
+    # ---- lived-in details (decor.py, own random stream) ----
+    P_ = lambda px, py, yaw=0, y=None: at('Props', px, py, yaw, y); rx = D.rx
+    for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)): D.jar(P_(400 + sx*8.6, 645 + sz*8.6), 1.3, lotus=True); D.jar(P_(400 + sx*8.6, 645 + sz*6), .9, lotus=True)
+    D.drum(P_(400, 645, 0, 2)); D.bench(P_(396.4, 641, 90, 2)); D.bench(P_(403.6, 641, 90, 2))
+    D.shrine(P_(291, 683, 180)); D.bench(P_(306, 698, 0)); D.bench(P_(293, 694, 60)); D.well(P_(325, 684)); D.well(P_(452, 628)); [D.jar(P_(328.6 + (i % 2)*1.6, 681 + i*1.7), .9) for i in range(4)]
+    for i, q in enumerate(((272, 640, 90), (272, 632, 90), (372, 667.8, 0), (381, 667.8, 0), (408, 668, 0), (330, 653, 90), (424, 640, 0), (424, 647, 0))): D.mat_goods(P_(*q), i)
+    for q in ((338.5, 634), (338.5, 650), (351.5, 650), (351.5, 634), (338.5, 676), (380, 640), (420, 655)): D.planter(P_(*q, 90))
+    D.haystack(P_(271, 672)); D.haystack(P_(275.4, 679)); K.crates(P_(448, 712), 0); D.firewood(P_(446, 686)); D.firewood(P_(446, 683))
+    bits = (lambda b: D.jar(b, 1), lambda b: D.planter(b), lambda b: D.bench(b), lambda b: D.basket(b, 2.6, 1.4, 0xE98A3A), lambda b: D.coop(b), lambda b: D.mortar(b), lambda b: D.firewood(b), lambda b: D.jar(b, .9, lotus=True)); n_ = 0
+    for y_, a, b_, w_ in ROAD_H[:5]:
+        for x_ in range(int(a) + 12, int(b_) - 8, 17):
+            for sg in (-1, 1):
+                q = (x_ + rx.uniform(-4, 4), y_ + sg*(w_/2 + 1.7))
+                if PLAZA[0] - 4 < q[0] < PLAZA[2] + 4 and PLAZA[1] - 4 < q[1] < PLAZA[3] + 4 or not big_in[int(q[1]+OY), int(q[0]+OX)] or not dry(*q, 3) or any(LANEM[int(v[1]), int(v[0])] for v in (cell(*W((q[0]+a_, q[1]+c_))) for a_ in (-2, 0, 2) for c_ in (-2, 0, 2))) or any(r[0]-4 < q[0] < r[2]+4 and r[1]-4 < q[1] < r[3]+4 for r in (PALACE, WAT, MAHATHAT)) or any(abs(q[0] - c[0]) < c[3]/2 + 5 and c[1]-4 < q[1] < c[2]+4 for c in ROAD_V) or abs((x_ - a - 22) % 62) < 5 or rx.random() < .3: continue
+                rx.choice(bits)(P_(*q, 0 if sg > 0 else 180)); n_ += 1
+    k_ = 0
+    for _ in range(4000):                       # canal traders moored along the banks
+        if k_ >= 18: break
+        if rx.random() < .6: y_, a, b_ = rx.choice(CAN_H[:3]); q = (rx.uniform(a + 20, b_ - 20), y_ + rx.choice((-1, 1))*4); yw = 90
+        else: x_, a, b_ = rx.choice(CAN_V[:3]); q = (x_ + rx.choice((-1, 1))*4, rx.uniform(a + 20, b_ - 20)); yw = 0
+        if not all(is_water(*W((q[0] + dx, q[1] + dy))) for dx, dy in ((0, 0), (3, 0), (-3, 0), (0, 3), (0, -3))) or any(math.dist(q, b__) < 16 for b__ in moored + boats_px) or any(abs(q[1] - r[0]) < r[3]/2 + 12 and r[1] < q[0] < r[2] for r in ROAD_H) or any(abs(q[0] - r[0]) < r[3]/2 + 12 and r[1] < q[1] < r[2] for r in ROAD_V): continue
+        D.sampan(P_(*q, yw + 180*(k_ % 2), -.5), k_); moored.append(q); k_ += 1
+    print('  street details', n_, 'canal traders', k_)
+    if new: import ground as GD; DATA['placed'] = GD.finish(__import__('sys').modules[__name__], F, DATA); print('  ', DATA['placed'])
+    # ---- road graph and quest targets for the guide ----
+    segs = [(W((a, y_)), W((b_, y_))) for y_, a, b_, w in ROAD_H] + [(W((x_, a)), W((x_, b_))) for x_, a, b_, w in ROAD_V]
+    for p in PATHS + [q for q, _ in LANES] + [[PX(*q) for q in ((-1150, -1370), (-1165, -1335), (-1135, -1285), (-1085, -1272), (-1030, -1268), (-1010, -1290))]] + [[(140, 1180), (196, 1200)], [(330, 1252), (388, 1254)], [(495, 112), (495, 28)], [(106, 520), (12, 520)], [(652, 520), (772, 520)], [(430, 1024), (420, 1032), (420, 1084)]]: segs += [(W(a), W(b_)) for a, b_ in zip(p, p[1:])]
+    segs += [((a[0], a[2]), (b_[0], b_[2])) for a, b_, r in [t for c_ in caves.CAVES for t in c_.tuns]]
+    def wet(a, b_): n_ = max(2, int(math.dist(a, b_) / 6)); return any(is_water(a[0] + (b_[0]-a[0])*i/n_, a[1] + (b_[1]-a[1])*i/n_) for i in range(n_ + 1))
+    DATA['nodes'], DATA['edges'], joins = graph(segs, wet)
+    for d_, a, b_ in joins: print('  road join %.0f studs%s' % (d_ % 1e5, ' CROSSES WATER' if d_ >= 1e5 else ''), [round(v) for v in a + b_])
     print('houses', count, 'outside', k, 'trees', n, 'ores', len(DATA['ores']), 'parts', STATS['parts'])
 def water_rects(step=5):
     """Greedy rectangles of water for the minimap."""

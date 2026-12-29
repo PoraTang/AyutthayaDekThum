@@ -18,6 +18,24 @@ function V.build(parent, k)
 	for i = 1, #Map.wall do local l = Map.wall[i]; line(l[1], l[2], l[3], l[4], 14, Color3.fromRGB(146, 66, 40), 5) end
 	return f
 end
+-- เส้นทางนำทางบนแผนที่: ใช้เฟรมเดิมซ้ำ ไม่สร้างใหม่ทุกครั้ง
+function V.path(parent, k, zi)
+	local pool = {}
+	return function(route, color)
+		local n = route and #route - 1 or 0
+		for i = 1, math.max(n, #pool) do
+			local f = pool[i]
+			if i > n then f.Visible = false
+			else
+				if not f then f = U.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = zi }, parent); U.round(f, 2); pool[i] = f end
+				local a, b = route[i], route[i + 1]
+				local d = b - a
+				f.Position = UDim2.fromOffset(((a.X + b.X) / 2 - V.bx) * k, ((a.Y + b.Y) / 2 - V.bz) * k)
+				f.Size, f.Rotation, f.BackgroundColor3, f.Visible = UDim2.fromOffset(d.Magnitude * k + 2, 3), math.deg(math.atan2(d.Y, d.X)), color, true
+			end
+		end
+	end
+end
 function V.pos(x, z, k) return (x - V.bx) * k, (z - V.bz) * k end
 V.data = Map
 return V

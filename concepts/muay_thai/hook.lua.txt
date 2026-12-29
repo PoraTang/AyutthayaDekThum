@@ -1,0 +1,11 @@
+
+do
+	local tag
+	Run.Heartbeat:Connect(function()
+		local v = workspace:GetAttribute("FiPose"); local f = me.Character and F.of(me.Character); if not f then return end
+		if v and v ~= "" then local i, u = v:match("(%d+):([%d.]+)")
+			if not f.act or f.act.fi ~= v then local o = F.play(me.Character, "step", { step = f.st.steps[tonumber(i)] }); if o then o.fi, o.speed, o.g = v, 0, 1e9; o.t = tonumber(u) * o.dur end end
+			f.fight = os.clock() + 2
+		elseif f.act and f.act.fi then f.act = nil end
+	end)
+end

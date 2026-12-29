@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Map = require(RS.Shared.MapData)
 local M = require(script.Parent.Mounts)
 local E = require(script.Parent.Enemies)
+local P = require(script.Parent.Profiles)
 local Q = require(script.Parent.Quests)
 local C = { users = {}, targets = {} }
 C.SPEED, C.GRAVITY = 230, 70 -- ฝั่งผู้เล่นใช้ค่าเดียวกันเพื่อวาดลูกปืน
@@ -23,6 +24,7 @@ local function hitTarget(plr, t)
 	if t.down then return end
 	t.down = true
 	for _, p in ipairs(t.model:GetChildren()) do p.Transparency = 1 end
+	P.tally(plr, "cannon"); P.push(plr)
 	Q.progress(plr, "cannon", nil)
 	task.delay(8, function() t.down = false; for _, p in ipairs(t.model:GetChildren()) do p.Transparency = 0 end end)
 end

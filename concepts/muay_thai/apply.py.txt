@@ -1,0 +1,102 @@
+import sys,os
+R=sys.argv[1]
+def ed(p,reps):
+    f=os.path.join(R,p); s=open(f,encoding='utf8',newline='').read(); crlf='\r\n' in s; s=s.replace('\r\n','\n')
+    for a,b in reps:
+        assert s.count(a)==1,(p,s.count(a),a[:90]); s=s.replace(a,b)
+    out[f]=s.replace('\n','\r\n') if crlf else s
+out={}
+STYLE='''---------------- มือเปล่า มวยไทย ----------------
+-- h = จุดเทียบกับทิศที่ตัวละครหัน (ไม่หมุนตามลำตัว)  fk(เวลา, หันตัว, มือขวา, มือซ้าย, อื่น ๆ)  ft = เท้า { x, z, หัน, ยก, กดปลายเท้า, ทิศเข่า }
+local function h(yaw, p) local v = CFrame.Angles(0, -math.rad(yaw), 0) * Vector3.new(p[1], p[2], p[3]); return { v.X, v.Y, v.Z } end
+local function fk(t, yaw, r, l, o)
+	o = o or {}; o.body = { yaw, o.bow or 6, o.tilt or 0 }; o.hip = o.hip or { 0, -0.32, 0, yaw * 0.7 }; o.left = h(yaw, l)
+	o.pr, o.pl = o.pr and h(yaw, o.pr) or { 0.75, -1, 0.35 }, o.pl and h(yaw, o.pl) or { -0.75, -1, 0.35 }
+	return k(t, h(yaw, r), { 0, 90, 0 }, o)
+end
+local function ft(x, z, yaw, up, tilt, p) p = p or { -math.sin(math.rad(yaw)), 0, -math.cos(math.rad(yaw)) }; return { x, z, yaw, up or 0, tilt or 28 * (up or 0), p[1], p[2], p[3] } end
+local GR, GL = { 0.5, 0.72, -0.95 }, { -0.4, 0.78, -1.3 } -- การ์ดมวย: หมัดระดับคาง
+local FG = { l = { -0.55, -0.75, 6 }, r = { 0.7, 0.85, -40, 0.1 } }
+local F0 = { l = ft(-0.55, -0.75, 6), r = ft(0.7, 0.85, -40, 0.1) }
+local FJ = { l = ft(-0.5, -1.25, 4), r = ft(0.75, 0.95, -42, 0.2) }
+local FC = { l = ft(-0.55, -1.2, 10), r = ft(0.7, 0.8, -6, 0.45) }
+M.styles.fist = {
+	free = fk(0, 0, GR, GL), guard = fk(0, -24, GR, GL, { feet = FG }), run = fk(0, -8, GR, GL, { bow = 8 }),
+	steps = {
+		-- 1 หมัดแย็บซ้าย
+		{ dur = 0.4, hit = 0.12, trail = { 0.05, 0.18 }, next = 0.22, power = 0.85, reach = 1, arc = 90, lunge = 9, edge = 0, limb = "LeftHand", keys = {
+			fk(0, -24, GR, GL, { feet = F0 }),
+			fk(0.12, -18, GR, { -0.5, 0.6, -0.95 }, { feet = F0, ease = "out" }),
+			fk(0.32, -46, { 0.45, 0.75, -0.85 }, { -0.05, 0.62, -2.6 }, { feet = FJ, hip = { 0, -0.42, -0.25, -30 }, bow = 10, ease = "in" }),
+			fk(0.46, -46, { 0.45, 0.75, -0.85 }, { -0.05, 0.62, -2.6 }, { feet = FJ, hip = { 0, -0.42, -0.25, -30 }, bow = 10 }),
+			fk(1, -26, GR, GL, { feet = F0, ease = "io" }) } },
+		-- 2 หมัดตรงขวา
+		{ dur = 0.46, hit = 0.14, trail = { 0.06, 0.22 }, next = 0.26, power = 1.1, reach = 1.05, arc = 90, lunge = 10, edge = 0, limb = "RightHand", keys = {
+			fk(0, -28, GR, GL, { feet = F0 }),
+			fk(0.12, -44, { 0.75, 0.55, -0.55 }, GL, { feet = F0, hip = { 0.05, -0.4, 0.15, -32 }, ease = "out" }),
+			fk(0.32, 48, { 0, 0.62, -2.7 }, { -0.5, 0.75, -0.8 }, { feet = FC, hip = { -0.05, -0.5, -0.35, 38 }, bow = 14, ease = "in" }),
+			fk(0.48, 50, { 0, 0.6, -2.7 }, { -0.5, 0.75, -0.8 }, { feet = FC, hip = { -0.05, -0.5, -0.35, 40 }, bow = 14 }),
+			fk(1, 10, GR, GL, { feet = F0, ease = "io" }) } },
+		-- 3 ศอกตัดซ้าย
+		{ dur = 0.5, hit = 0.17, trail = { 0.07, 0.25 }, next = 0.29, power = 1.2, reach = 0.9, arc = 140, lunge = 11, edge = 80, limb = "LeftLowerArm", keys = {
+			fk(0, 12, GR, GL, { feet = F0 }),
+			fk(0.14, 40, { 0.45, 0.75, -0.9 }, { -0.8, 0.75, -0.55 }, { feet = F0, hip = { -0.05, -0.45, 0.05, 28 }, pl = { -1, 0.3, 0.1 }, ease = "out" }),
+			fk(0.36, -48, { 0.6, 0.7, -0.6 }, { 0.5, 0.72, -1.15 }, { feet = FJ, hip = { 0, -0.5, -0.4, -34 }, bow = 12, pl = { -0.35, 0.3, -1 }, ease = "in" }),
+			fk(0.52, -66, { 0.65, 0.65, -0.5 }, { 0.75, 0.65, -0.8 }, { feet = FJ, hip = { 0, -0.5, -0.4, -44 }, bow = 12, pl = { 0.1, 0.25, -1 }, ease = "out" }),
+			fk(1, -26, GR, GL, { feet = F0, ease = "io" }) } },
+		-- 4 เข่าขวา: ดึงคอลงแล้วแทงเข่า
+		{ dur = 0.56, hit = 0.2, trail = { 0.09, 0.28 }, next = 0.34, power = 1.35, reach = 0.95, arc = 100, lunge = 12, up = true, air = { 0.2, 0.7, 0.55 }, edge = 0, limb = "RightLowerLeg", keys = {
+			fk(0, -26, GR, GL, { feet = F0 }),
+			fk(0.16, -14, { 0.35, 0.95, -1.9 }, { -0.35, 0.95, -1.9 }, { feet = { l = ft(-0.45, -0.8, 6), r = ft(0.6, 0.95, -20, 0.4) }, hip = { 0, -0.5, 0, -12 }, bow = 14, ease = "out" }),
+			fk(0.36, 14, { 0.45, 0.05, -1.05 }, { -0.4, 0.1, -1.1 }, { feet = { l = ft(-0.4, -0.35, 10, 0.25), r = ft(0.25, -0.75, 0, 1.75, 40, { 0, 0.75, -1 }) }, hip = { 0, 0, -0.55, 22 }, bow = -16, ease = "in" }),
+			fk(0.52, 14, { 0.5, 0, -0.95 }, { -0.4, 0.05, -1.05 }, { feet = { l = ft(-0.4, -0.35, 10, 0.25), r = ft(0.25, -0.75, 0, 1.7, 40, { 0, 0.75, -1 }) }, hip = { 0, 0, -0.55, 22 }, bow = -14 }),
+			fk(1, -10, GR, GL, { feet = F0, ease = "io" }) } },
+		-- 5 เตะก้านคอขวา (ท่าปิด และท่าเตะหนัก)
+		{ dur = 0.74, hit = 0.26, trail = { 0.12, 0.36 }, next = 0.52, power = 1.75, reach = 1.2, arc = 170, lunge = 9, edge = 78, limb = "RightFoot", keys = {
+			fk(0, -14, GR, GL, { feet = F0 }),
+			fk(0.15, -38, { 0.7, 0.8, -0.9 }, { -0.4, 0.8, -1.4 }, { feet = { l = ft(-0.4, -0.7, 34), r = ft(0.85, 1.05, -40, 0.5) }, hip = { 0, -0.45, 0.05, -34 }, ease = "out" }),
+			fk(0.26, 16, { 1.1, 0.35, -0.4 }, { -0.4, 0.8, -1.1 }, { feet = { l = ft(-0.3, -0.45, 52), r = ft(1.35, -0.15, 20, 1.5, 50, { 0.6, 0.5, -0.8 }) }, hip = { -0.05, -0.15, -0.15, 34 }, bow = -4, tilt = -14, ease = "io" }),
+			fk(0.37, 46, { 1.3, -0.35, 0.4 }, { -0.55, 0.75, -0.85 }, { feet = { l = ft(-0.25, -0.4, 72, 0.08), r = ft(0.1, -2.1, 78, 4.1, 30, { 0.2, 0.7, -0.5 }) }, hip = { -0.1, 0, -0.35, 74 }, bow = -14, tilt = -26, ease = "in" }),
+			fk(0.52, 66, { 1.2, -0.45, 0.55 }, { -0.6, 0.7, -0.7 }, { feet = { l = ft(-0.25, -0.4, 80, 0.05), r = ft(-1.2, -1.7, 100, 3.6, 35, { -0.4, 0.7, -0.4 }) }, hip = { -0.1, -0.05, -0.35, 88 }, bow = -8, tilt = -22, ease = "out" }),
+			fk(0.76, 20, { 0.7, 0.5, -0.7 }, { -0.45, 0.75, -1.1 }, { feet = { l = ft(-0.4, -0.45, 40), r = ft(0.35, -0.5, 10, 0.7) }, hip = { 0, -0.2, -0.1, 30 }, ease = "io" }),
+			fk(1, -20, GR, GL, { feet = F0, ease = "io" }) } },
+	},
+}
+
+-- ปรับจังหวะท่า'''
+ed('src/shared/Moves.lua',[('-- ปรับจังหวะท่า',STYLE)])
+ed('src/shared/GameData.lua',[('G.weapons = {\n','-- มือเปล่า (มวยไทย): ไม่ใช่ไอเทม ใช้เมื่อไม่ได้ถืออาวุธ\nG.fist = { name = "มือเปล่า", tier = 1, damage = 8, range = 6, speed = 1.1, style = "fist", fist = true }\nG.weapons = {\n')])
+ed('src/server/Fight.lua',[
+ ('	if char then w, id = held(char) end\n	if not w or w.gun or plr','	if char then w, id = held(char); if not w and not char:FindFirstChildOfClass("Tool") and not char:GetAttribute("Mount") and not char:GetAttribute("Cannon") then w = G.fist end end -- ไม่ถืออะไร = มวยไทย\n	if not w or w.gun or plr'),
+ ('"swing", plr, id, idx','"swing", plr, id or "fist", idx')])
+ed('src/client/Poses.lua',[
+ ('	if a.off and b.off then o.off = { mixT','	if a.pr and b.pr then o.pr, o.pl = mixT(a.pr, b.pr, t), mixT(a.pl, b.pl, t) end -- ทิศศอกของมวย\n	if a.off and b.off then o.off = { mixT'),
+ ('	local function bare(side, t)\n','	local function bare(side, t, pole)\n'),
+ ('-dn, -f) * CF(0, 0.1, 0))','-dn, -f) * CF(0, 0.1, 0), pole and vec(pole, 1))'),
+ ('	if key.r then\n','	if key.fist then bare("Right", key.r, key.pr)\n	elseif key.r then\n'),
+ ('then bare("Left", key.left)\n','then bare("Left", key.left, key.pl)\n'),
+ ('			local foot = CF(t[1] * c.leg / 1.72, c.floor + c.foot + (t[4] or 0), t[2] * c.leg / 1.72) * yaw\n			if t[4] then foot = foot * ANG(-rad(28 * t[4]), 0, 0) end\n			leg(side, foot, yaw * V3(side == "Left" and -0.15 or 0.15, 0, -1))',
+  '			local foot = CF(t[1] * c.leg / 1.72, c.floor + c.foot + (t[4] or 0) * (t[6] and c.leg / 1.72 or 1), t[2] * c.leg / 1.72) * yaw\n			if t[4] then foot = foot * ANG(-rad(t[6] and t[5] or 28 * t[4]), 0, 0) end\n			leg(side, foot, t[6] and V3(t[6], t[7], t[8]) or yaw * V3(side == "Left" and -0.15 or 0.15, 0, -1)) -- t[5-8] = กดปลายเท้าและทิศเข่า (เข่า เตะ)'),
+])
+ed('src/client/Fighter.lua',[
+ ('local function drop(f)\n	if f.folder then f.folder:Destroy() end\n','local function bare(f) f.w, f.st, f.stowed, f.arcs = G.fist, M.styles.fist, true, {} end -- ไม่ถืออาวุธ = มวยไทย (stowed = ยังไม่ตั้งการ์ด)\nlocal function drop(f)\n	if f.folder then f.folder:Destroy() end\n'),
+ ('nil, nil, nil, nil, nil, nil, nil, nil, nil, nil\nend\nlocal function arm','nil, nil, nil, nil, nil, nil, nil, nil, nil, nil\nend\n-- เส้นวาดตามหมัด ศอก เข่า เท้า\nlocal function streak(f, limb, on)\n	f.streaks = f.streaks or {}\n	for n, t in pairs(f.streaks) do if t.Parent and n ~= limb then t.Enabled = false end end\n	local t, part = limb and f.streaks[limb], limb and f.char:FindFirstChild(limb)\n	if not part then return end\n	if on and not (t and t.Parent == part) then\n		local a, b = Instance.new("Attachment"), Instance.new("Attachment"); local s = limb:find("Hand") and 0.28 or 0.42; a.Position, b.Position = V3(0, s, 0), V3(0, -s, 0); a.Parent, b.Parent = part, part\n		t = Instance.new("Trail"); t.Attachment0, t.Attachment1, t.Lifetime, t.MinLength, t.LightEmission, t.LightInfluence, t.FaceCamera = a, b, 0.16, 0.02, 0.5, 0.2, true\n		t.Color, t.Transparency, t.WidthScale = ColorSequence.new(WHITE), NumberSequence.new(0.55, 1), NumberSequence.new(1, 0.2); t.Enabled = false; t.Parent = part; f.streaks[limb] = t\n	end\n	if t then t.Enabled = on end\nend\nlocal function arm'),
+ ('	drop(f)\n	lv = lv or 0; f.plus = lv\n','	drop(f); if f.stows and not id then bare(f) end\n	lv = lv or 0; f.plus = lv\n'),
+ ('	F.list[char] = f\n	return f\n','	F.list[char] = f; bare(f)\n	return f\n'),
+ ('elseif f.w then f.fight = math.max(f.fight, now + 2.5) end end','elseif id and f.w then f.fight = math.max(f.fight, now + 2.5) end end'),
+ ('	f.ready = false\n','	f.ready = false\n	if f.w and f.w.fist then f.stowed = seated or mounted or not (act and act.kind ~= "roll" or f.fight > now); if not (act and act.step) then streak(f) end end\n'),
+ ('			local on = s.trail and act.t > s.trail[1] and act.t < s.trail[2] or false\n','			local on = s.trail and act.t > s.trail[1] and act.t < s.trail[2] or false\n			if s.limb then streak(f, s.limb, on) end\n'),
+ ('carry = ready and speed > 1.2 and not mounted\n','carry = ready and speed > 1.2 and not mounted and not f.w.fist\n		if f.w.fist and speed > 20 then key, f.ready = nil, false end -- วิ่งเต็มที่ แขนแกว่งปกติ\n'),
+ ('	local ride = mounted and not seated','	if key and f.w and f.w.fist then key = table.clone(key); key.fist = true end\n	local ride = mounted and not seated'),
+ ('if part == "low" and not legs then goal = nil\n','if part == "low" and not legs then goal = nil\n			elseif key.fist and not act then -- เดินตั้งการ์ด: มือสองข้างอยู่ระดับคาง\n'),
+])
+ed('src/client/Combat.client.lua',[
+ ('	local w, f = weapon()\n	if not (char and w and f.st) or w.gun or r.Anchored or h.SeatPart then return end\n','	local w, f = weapon()\n	if not (char and w and f.st) or w.gun or r.Anchored or h.SeatPart then return end\n	if w.fist and (me:GetAttribute("Dressing") or char:GetAttribute("Mount") or char:GetAttribute("Cannon") or char:FindFirstChildOfClass("Tool")) then return end\n'),
+ ('			burst(at, heavy and 22 or 12, w.fx or C(255, 226, 160), {','			if w.fist then -- หมัดเตะ: วงกระแทกกับฝุ่น ไม่มีรอยคม\n				burst(at, heavy and 16 or 9, C(255, 236, 190), { speed = heavy and 40 or 26, size = 0.6, life = 0.28 }); burst(at, 5, C(214, 204, 188), { tex = "smoke_main", speed = 10, size = 0.6, size2 = 1.5, glow = 0, tr = 0.5, life = 0.35, g = 0 })\n				local fl = part(V3(0.6, 0.6, 0.6), CFrame.new(at), C(255, 250, 232), 0.1, nil, Enum.PartType.Ball); Tween:Create(fl, TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = V3(1, 1, 1) * (heavy and 4 or 2.4), Transparency = 1 }):Play(); Debris:AddItem(fl, 0.15)\n				F.foeStop(m, heavy and 0.16 or 0.085); sound("punch", at, heavy and 0.78 or 1.05); return\n			end\n			burst(at, heavy and 22 or 12, w.fx or C(255, 226, 160), {'),
+ ('local char = a.Character; local w = G.weapons[b]\n','local char = a.Character; local w = b == "fist" and G.fist or G.weapons[b]\n'),
+])
+ed('src/client/Fx.lua',[('	roll = { "rbx','	punch = { "rbxasset://sounds/impact_explosion_03.mp3", 0.3, 2.6 },\n	roll = { "rbx')])
+ed('src/client/HUD.client.lua',[('drawHints({ "Shift", "วิ่ง", "Z", "หยิบอาวุธ", "H", "เรียกม้า" })','drawHints({ "คลิก", "ต่อย", "F", "เตะหนัก", "Z", "หยิบอาวุธ", "H", "เรียกม้า" })')])
+if '--check' not in sys.argv:
+    for f,s in out.items(): open(f,'w',encoding='utf8',newline='').write(s)
+print('ok',len(out))

@@ -1,0 +1,12 @@
+"""แผ่นรวมฉากศึก 5 ด่าน -> design/69-battles-boss.png   python sheet.py [ภาพหน้าจอในเกม]"""
+import os, sys, subprocess
+from PIL import Image
+H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(H, '..', '..', 'design'); E = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+N = [('ตีค่ายผาเสือดำ', 'เสือดำแห่งผา', 'ผาแกะเป็นหน้าเสือดำ ปากคือทางเข้าลานบอส', '#6d7f92,#2b3440'), ('ป้องกันกรุงศรีฯ', 'แม่ทัพทองคำ', 'กำแพงกรุงกับคูเมือง ทัพอังวะบุกถึงประตู', '#e2a866,#6e4526'), ('คืนผีแตกกรุ', 'จอมกระดูก', 'กรุแตกแสงผีลอด ซี่โครงยักษ์โผล่สองข้างทาง', '#6a64a6,#221f40'), ('ศึกยุทธหัตถี', 'แม่ทัพทองคำบนหลังช้าง', 'ชนช้างริมแม่น้ำ ธงสองทัพล้อมลาน', '#efb06a,#7a4a2c'), ('บุกบัลลังก์นาคา', 'ยักษ์ทวารบาล', 'บัลลังก์นาคเจ็ดเศียร บ่อน้ำและคันโยกสองฝั่ง', '#2f8577,#0c2b28')]
+c = ''.join(f'<div class="c" style="background:linear-gradient({b})"><img src="a{i+1}.png"><div class="t"><b>{i+1}. {n}</b><span>บอส {w}</span><p>{t}</p></div></div>' for i, (n, w, t, b) in enumerate(N))
+c += '<div class="c"><img src="ui.png" style="left:0;top:50px;width:940px"><div class="t"><b>หน้าประตูศึกกับภาพใหม่</b><p>ถ่ายจากไฟล์ทดลอง</p></div></div>'
+open(os.path.join(H, 's.html'), 'w', encoding='utf8').write('<meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}body{width:1920px;height:2190px;background:#14191c;font-family:"Leelawadee UI";color:#fff;padding:15px;display:grid;grid-template-columns:940px 940px;gap:10px}.c{position:relative;height:713px;overflow:hidden;background:#0c1317}.c img{position:absolute;width:930px;left:5px;top:-5px}.t{position:absolute;left:0;right:0;bottom:0;height:112px;padding:12px 24px;background:#0c1317e8}.t b{font-size:32px;line-height:1.35}.t span{font-size:26px;color:#ffcf5a;margin-left:18px}.t p{font-size:22px;color:#c3ced3}</style>'+c)
+o = os.path.join(D, '69-battles-boss.png')
+if len(sys.argv) > 1: Image.open(sys.argv[1]).convert('RGB').crop((2, 4, 2274, 1170)).save(os.path.join(H, 'ui.png'))
+subprocess.run([E, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', '--user-data-dir='+os.path.join(os.environ['TEMP'], 'prof_s'), '--window-size=1920,2290', '--virtual-time-budget=2500', '--screenshot='+os.path.abspath(o), 'file:///'+os.path.join(H, 's.html').replace('\\', '/')], capture_output=True, timeout=60)
+Image.open(o).convert('RGB').crop((0, 0, 1920, 2190)).save(o); os.remove(os.path.join(H, 's.html'))

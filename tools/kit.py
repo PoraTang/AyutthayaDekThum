@@ -1,7 +1,10 @@
 """Building kit: everything is made of plain Roblox parts so it can be edited in Studio."""
 import math, random
 from rbx import *
+import decor as D
+rx = D.rx            # shapes only: more or fewer calls never move anything
 rnd = random.Random(1767)
+rd = random.Random(2310)      # decoration only, so adding details never moves the houses
 TEAK = [0x7A4A26, 0x6B3F20, 0x855632, 0x5E371D]; THATCH = [0xA8834A, 0x957240, 0xB08E55]; TILE = [0xA8492A, 0x96402A, 0xB4562F]
 GOLD = 0xE0A92E; WHITE = 0xEFE6D2; BRICK = 0xA0512F; OLD = 0x8A5A3E; STONE = 0x9A8F7D
 
@@ -16,25 +19,55 @@ def thai_house(b, big=False, thatch=None):
         for x in (-w/2 + .8, w/2 + 5.5): b.box(x, -2, z, 1.2, fy + 1, 1.2, shade(c, .65), 'Wood')
     b.box(0, fy, 0, w, h, L, c, 'WoodPlanks')
     b.box(w/2 + .1, fy, -L*.18, .5, 6.4, 3.6, shade(c, .5), 'Wood', shadow=False)
-    for x, z in ((w/2, L*.2), (-w/2, 0)): b.box(x, fy + 2.6, z, .5, 3.4, 3, 0x2F2015, 'Wood', shadow=False)
+    for x, z in ((w/2, L*.2), (-w/2, 0)):
+        sg = 1 if x > 0 else -1; q = b.box(x, fy + 2.6, z, .5, 3.4, 3, 0x2F2015, 'Wood', shadow=False, name='Window')
+        if rd.random() < .7: q.tag('NightWindow')
+        for k in (-1, 1): b.box(x + sg*.35, fy + 2.4, z + k*2.3, .25, 3.8, 1.5, shade(c, 1.3), 'WoodPlanks', solid=False, shadow=False)
+    if rd.random() < .3:
+        q = b.box(w/2 + 5.5, fy + 5.2, -L/2 + 1, 1.1, 1.6, 1.1, 0xFFA544, 'Neon', solid=False, shadow=False); b.light(q, rng=22, br=1.4); b.box(w/2 + 5.5, fy + 5, -L/2 + 1, .3, 3.6, .3, shade(c, .6), 'Wood', solid=False, shadow=False)
+    if rd.random() < .55: flower_pot(b.at(w/2 + 4.6, fy, L/2 - 1.6))
     y = fy + h; b.gable(0, y, -L/2 + .3, w, rh, .6, shade(c, 1.15), 'Wood'); b.gable(0, y, L/2 - .3, w, rh, .6, shade(c, 1.15), 'Wood')
     b.slopes(0, y + rh*.16, 0, -.2, w*.42, rh, L + 5, .8, rc, rm)
     b.slopes(0, y - 1.4, 0, w*.36, w*.72, rh*.36, L + 6, .7, shade(rc, .92), rm)
     for z in (-L/2 - 2.4, L/2 + 2.4): b.part(0, y + rh*1.24, z, .5, 2.6, .8, shade(c, .7), 'Wood', r=(18 if z > 0 else -18, 0, 0), solid=False)
     for i in range(6): b.box(w/2 + 7 + i*1.0, fy - 1 - i, -L*.3, 1.2, .5, 4, shade(c, .7), 'Wood')
     b.box(w/2 + 6.3, fy, L*.12, .4, 2.6, L*.72, shade(c, .85), 'WoodPlanks')
-    if rnd.random() < .5: b.cyl(w/2 + 9, -.3, L*.3, 3, 3.2, 0x6E4A38, 'Slate')
+    if rnd.random() < .5: D.jar(b.at(w/2 + 9, 0, L*.3), 1.1)
+    D.under_house(b, w, L)
 
-def shop(b, good=0):
-    """Market stall with an awning and goods on the counter."""
-    b = b.model('Stall'); c = rnd.choice(TEAK); cl = [0xB5432E, 0xD9A441, 0x2F6B5E, 0x7B3F61, 0xC9793A][good % 5]
-    for x in (-6, 6):
-        for z in (-4, 4): b.box(x, -1, z, .7, 10 if z < 0 else 12, .7, c, 'Wood')
-    b.part(0, 10.2, 0, 14.5, .4, 10.4, cl, 'Fabric', r=(-12, 0, 0)); b.box(0, 0, -2.4, 12, 3, 3.4, shade(c, 1.1), 'WoodPlanks')
-    for i in range(5):
-        k = [0xE8B23A, 0x6FA03A, 0xC4452D, 0xF0E0B8, 0x8A5530][(i + good) % 5]
-        b.cyl(-4.6 + i*2.3, 3, -2.4, 1.9, .5, 0xB08E55, 'Wood', shadow=False); b.ball(-4.6 + i*2.3, 3.7, -2.4, 1.5, k, 'SmoothPlastic', shadow=False)
-    b.box(3.5, 0, 2.4, 3, 2.6, 3, 0x8A6236, 'WoodPlanks'); b.cyl(-3.5, 0, 2.4, 3, 3, 0x7A4B38, 'Slate')
+BLOOM = [0xE8517A, 0xF2B632, 0xF4F0E6, 0xD9482B, 0xC77DD6]
+def flower_pot(b):
+    c = rd.choice(BLOOM); b.cyl(0, 0, 0, 1.3, 1.2, 0x9A5636, 'Slate', solid=False, shadow=False); b.ball(0, 1.8, 0, 1.6, 0x4E8A3A, 'Grass', solid=False, shadow=False); b.ball(.35, 2.4, .2, .8, c, solid=False, shadow=False)
+def bush(b, s=1.0, flower=None):
+    g = rd.choice((0x4D7F35, 0x5B9140, 0x3F7332)); k = dict(solid=False, shadow=False)
+    b.ball(0, .7*s, 0, 3.2*s, g, 'Grass', **k); b.ball(1.5*s, .4*s, .6*s, 2.2*s, shade(g, 1.12), 'Grass', **k)
+    if flower is not None:
+        for i in range(2): a = i*3 + rd.random(); b.ball(math.cos(a)*1.1*s, 1.7*s, math.sin(a)*1.1*s, .7*s, flower, **k)
+def lotus(b):
+    """Lily pads with a pink lotus; origin at the water surface."""
+    k = dict(solid=False, shadow=False)
+    for i in range(3): a = i*2.1 + rd.random(); r = rd.uniform(1.4, 2.6); b.cyl(math.cos(a)*r, -.05, math.sin(a)*r, rd.uniform(1.8, 2.8), .12, rd.choice((0x4F8F45, 0x3F7D3C)), 'LeafyGrass', **k)
+    c = rd.choice((0xF08FB4, 0xF7C6D9, 0xFAF1F0)); b.pyramid(0, .1, 0, 1.5, 1.5, 1.3, c, 'SmoothPlastic', **k); b.at(0, 0, 0, 45).pyramid(0, .1, 0, 1.7, 1.7, .9, shade(c, .93), 'SmoothPlastic', **k)
+def reeds(b):
+    for i in range(3): b.part(rd.uniform(-1.6, 1.6), 1.6, rd.uniform(-1.2, 1.2), .25, rd.uniform(4, 6.5), .5, rd.choice((0x7E9A48, 0x94A552)), 'LeafyGrass', r=(rd.uniform(-10, 10), rd.uniform(0, 90), rd.uniform(-10, 10)), solid=False, shadow=False)
+def tung(b, c, h=19):
+    """Tall hanging festival banner."""
+    b = b.model('Tung'); k = dict(solid=False, shadow=False); b.cyl(0, -1, 0, .5, h + 1, 0x5A3A22, 'Wood'); b.box(1.6, h - .6, 0, 3.8, .35, .35, GOLD, **k)
+    b.box(2.2, h - 11, 0, 2.2, 10.4, .15, c, 'Fabric', **k)
+    for i in range(4): b.box(2.2, h - 10.2 + i*2.5, 0, 2.3, .5, .2, GOLD, 'Fabric', **k)
+    b.ball(0, h + .3, 0, .9, GOLD, **k)
+def bunting(b, x0, z0, x1, z1, h=13, n=9):
+    """String of little flags and paper lanterns between two poles."""
+    b = b.model('Bunting'); L = math.hypot(x1-x0, z1-z0); yw = math.degrees(math.atan2(-(z1-z0), x1-x0)); k = dict(solid=False, shadow=False)
+    for x, z in ((x0, z0), (x1, z1)): b.cyl(x, -1, z, .5, h + 1.4, 0x5A3A22, 'Wood')
+    pts = [(L*i/n, h - 9*(i/n)*(1 - i/n)) for i in range(n + 1)]; q = b.at(x0, 0, z0, yw)
+    for i, ((a, ya), (c, yc)) in enumerate(zip(pts, pts[1:])):
+        q.part((a + c)/2, (ya + yc)/2, 0, math.hypot(c - a, yc - ya), .12, .12, 0x3A2A20, 'Fabric', r=(0, 0, math.degrees(math.atan2(yc - ya, c - a))), **k)
+        if i % 3 == 1: p = q.ball((a + c)/2, (ya + yc)/2 - 1.1, 0, 1.7, 0xFF8A3C, 'Neon', **k); q.light(p, 0xFFA04A, 24, 1.4)
+        else: q.part((a + c)/2, (ya + yc)/2 - .8, 0, 1.3, 1.4, .1, (0xC8362C, 0xE0A92E, 0x2F7D6B, 0xF1E6CF)[i % 4], 'Fabric', **k)
+def shop(b, good=0, kind=None):
+    """Market stall with an awning and goods on the counter (see decor.py)."""
+    D.stall(b, good if kind is None else kind, [0xB5432E, 0xD9A441, 0x2F6B5E, 0x7B3F61, 0xC9793A][good % 5], rnd.choice(TEAK))
 
 def roof_thai(b, y, w, L, rh, color, trim, mat='ClayRoofTiles', tiers=3, edge=GOLD, chofa=True):
     """Stacked royal roof: nested gable sections with lower skirts and gilt bargeboards."""
@@ -189,7 +222,8 @@ def pier(b, L=34, w=10):
 
 def lamp(b, h=9, lit=True):
     b = b.model('Lantern'); b.box(0, -1, 0, .7, h + 1, .7, 0x4A2E1A, 'Wood'); b.box(.9, h - .6, 0, 2.4, .5, .5, 0x4A2E1A, 'Wood', shadow=False)
-    p = b.box(1.7, h - 3, 0, 1.4, 2.1, 1.4, 0xFFC36B, 'Neon', solid=False, shadow=False)
+    p = b.box(1.7, h - 3, 0, 1.4, 2.1, 1.4, 0xFFA544, 'Neon', solid=False, shadow=False)
+    for y_ in (h - 3.2, h - .9): b.box(1.7, y_, 0, 1.8, .3, 1.8, 0x7E1F1A, 'Wood', solid=False, shadow=False)
     if lit: b.light(p)
 
 def flag(b, kind, h=26):
@@ -273,21 +307,35 @@ def church(b):
     for i in range(3): b.box(0, -.4, -39 - i*1.6, 12, 2.6 - i*.9, 1.8, 0xBFA97E, 'Sandstone')
 
 # ---------- nature ----------
+TREES = {}           # id of the model -> (kind, frame, size). This simple body only holds the place: tools/trees.py swaps it at the end of the build
 def tree(b, kind='mango', s=1.0):
-    b = b.model('Tree_' + kind); k = dict(solid=False)
+    b = b.model('Tree_' + kind); k = dict(solid=False); TREES[b.o.id] = (kind, b, s)
     if kind == 'palm':
-        h = 24*s; b.part(.8*s, h*.25, 0, 1.7*s, h*.56, 1.7*s, 0x8A6E4E, 'Wood', r=(0, 0, -5)); b.part(2.8*s, h*.74, 0, 1.4*s, h*.54, 1.4*s, 0x8A6E4E, 'Wood', r=(0, 0, -6))
-        for i in range(7):
-            a = i*360/7; c = math.radians(a); b.part(4*s + math.sin(c)*4.4*s, h - .4*s, math.cos(c)*4.4*s, 2.2*s, .3, 9.4*s, 0x4E7F33 if i % 2 else 0x5F9340, 'LeafyGrass', r=(20, a, 0), shadow=i % 2 == 0, **k)
+        h = 24*s; pts = [(0, -1), (.5, .3), (1.6, .64), (3.4, 1)]
+        for (x0, t0), (x1, t1) in zip(pts, pts[1:]):
+            y0, y1 = max(t0*h, -1), t1*h; ln = math.hypot((x1 - x0)*s, y1 - y0); w = (1.9 - .5*t1)*s; b.part((x0 + x1)/2*s, (y0 + y1)/2, 0, w, ln + .5, w, shade(0x8F7352, 1 - .07*(t1 < .5)), 'Wood', r=(0, 0, -math.degrees(math.atan2((x1 - x0)*s, y1 - y0))))
+        top = 3.4*s; o = rx.uniform(0, 50)
+        for i in range(6):
+            a = o + i*60 + rx.uniform(-10, 10); c = math.radians(a); g = (0x4E7F33, 0x5F9340, 0x6FA24A)[i % 3]; up = rx.uniform(8, 20)
+            for d_, y_, ln, w, tilt in ((2.7, .9, 5.6, 1.9, up), (7.0, -.3, 5, 1.5, -38 + up)): b.part(top + math.sin(c)*d_*s, h + y_*s, math.cos(c)*d_*s, w*1.15*s, .22, ln*s, shade(g, 1 if d_ < 4 else .92), 'LeafyGrass', r=(-tilt, a, 0), shadow=i % 2 == 0, **k)
+        for i in range(2): a = i*2.6; b.ball(top + math.cos(a)*.9*s, h - .7*s, math.sin(a)*.9*s, 1.2*s, 0x8A6A3A if i else 0x7E9A48, shadow=False, **k)
     elif kind == 'banana':
-        b.cyl(0, -1, 0, 1.7*s, 8*s, 0x8BA05A, 'Wood', **k)
-        for i in range(6): a = i*60 + 12; c = math.radians(a); b.part(math.sin(c)*3*s, 8.2*s, math.cos(c)*3*s, 2.5*s, .25, 7*s, 0x5FA038 if i % 2 else 0x74B144, 'LeafyGrass', r=(-22 if i % 2 else 14, a, 0), shadow=False, **k)
+        b.cyl(0, -1, 0, 1.6*s, 8.6*s, 0x8BA05A, 'Wood', **k)
+        for i in range(5):
+            a = i*72 + 12; c = math.radians(a); g = (0x5FA038, 0x74B144, 0x4E8F32)[i % 3]
+            b.part(math.sin(c)*2.1*s, 8.8*s, math.cos(c)*2.1*s, 2.1*s, .22, 4.4*s, g, 'LeafyGrass', r=(-34 if i % 2 else -18, a, 0), shadow=False, **k); b.part(math.sin(c)*5.4*s, (9.5 if i % 2 else 8.9)*s, math.cos(c)*5.4*s, 1.8*s, .2, 3.6*s, shade(g, .93), 'LeafyGrass', r=(24, a, 0), shadow=False, **k)
+        if rx.random() < .5: b.part(1.3*s, 6.6*s, 0, .9*s, 2*s, .9*s, 0xB9C24A, r=(0, 0, 14), shadow=False, **k); b.part(1.7*s, 5.1*s, 0, .7*s, 1*s, .7*s, 0x7A2F4A, r=(0, 0, 14), shadow=False, **k)
     elif kind == 'bamboo':
         for i in range(6): x, z = rnd.uniform(-2, 2), rnd.uniform(-2, 2); b.part(x, 10*s, z, .7, 22*s, .7, 0x7FA045, 'SmoothPlastic', r=(rnd.uniform(-9, 9), 0, rnd.uniform(-9, 9)), shadow=False, **k)
         for i in range(3): b.part(rnd.uniform(-3, 3), 18*s + i*2, rnd.uniform(-3, 3), 9*s, 5*s, 9*s, 0x6E9A3C, 'LeafyGrass', shape=0 if False else None, r=(i*20, i*40, 10), **k)
     elif kind == 'sakura':
         b.cyl(0, -1, 0, 1.6*s, 9*s, 0x54382B, 'Wood')
         for x, y, z, d in ((0, 12, 0, 11), (4.4, 10, 2, 8), (-4, 10.6, -2, 8), (1, 10, -5, 7)): b.ball(x*s, y*s, z*s, d*s, 0xF2A9C4 if d > 7 else 0xF7C3D6, 'Grass', **k)
+    elif kind in ('golden', 'flame', 'frangipani'):     # ratchaphruek, hang nok yung, lan thom
+        c, g = dict(golden=(0xF6C531, 0x6F9A3C), flame=(0xE2502B, 0x4F8038), frangipani=(0xF7EFE2, 0x5C8A48))[kind]
+        b.part(0, 4.4*s, 0, 1.6*s, 11*s, 1.6*s, 0x5F452F, 'Wood', r=(3, 0, -4)); b.part(1.7*s, 8.4*s, .5*s, .9*s, 6*s, .9*s, 0x5F452F, 'Wood', r=(0, 0, -38), shadow=False, **k); b.part(-1.7*s, 8.6*s, -.5*s, .9*s, 6*s, .9*s, 0x5F452F, 'Wood', r=(0, 0, 36), shadow=False, **k)
+        crown(b, 0, 11.6*s, 0, 8*s, 6, g, s, leaf=c)
+        for i in range(3): a = i*2.1 + rd.random(); b.cyl(math.cos(a)*rd.uniform(2, 5)*s, .02, math.sin(a)*rd.uniform(2, 5)*s, rd.uniform(2, 4)*s, .08, c, 'Grass', shadow=False, **k)
     elif kind == 'pine':
         b.cyl(0, -1, 0, 1.4*s, 9*s, 0x54382B, 'Wood')
         for i, d in enumerate((12, 9, 6)): b.cyl(0, (6 + i*3.4)*s, 0, d*s, 2*s, 0x2F5B34, 'LeafyGrass', **k)
@@ -295,9 +343,22 @@ def tree(b, kind='mango', s=1.0):
         b.part(0, 8*s, 0, 1.7*s, 18*s, 1.7*s, 0x4C4038, 'Wood', r=(4, 0, 5))
         for i in range(5): b.part(math.cos(i*1.3)*3*s, (10 + i*1.6)*s, math.sin(i*1.3)*3*s, .6*s, 8*s, .6*s, 0x4C4038, 'Wood', r=(math.sin(i*1.3)*50, 0, -math.cos(i*1.3)*50), **k)
     else:
-        big = kind == 'bodhi'; h = 14*s if big else 9*s; b.cyl(0, -1, 0, (4 if big else 2)*s, h + 1, 0x5F452F, 'Wood')
-        for x, y, z, d in ((0, 1, 0, 1.0), (.5, .6, .2, .72), (-.48, .66, -.25, .7), (.1, .56, -.55, .64)):
-            D = 15*s*(1.5 if big else 1); b.ball(x*D, h + y*D*.38, z*D, D*d, (0x4D7A35, 0x5C8A3E, 0x426E30, 0x679746)[int(d*10) % 4], 'Grass', **k)
+        big = kind == 'bodhi'; h = 14*s if big else 9*s; w = (4.2 if big else 2)*s; bk = 0x6A5140 if big else 0x5F452F
+        b.cyl(0, -1, 0, w, h*.62 + 1, bk, 'Wood'); b.part(0, h*.8, 0, w*.8, h*.5, w*.8, bk, 'Wood', r=(4, 20, -5))
+        for i in range(3 if big else 1):
+            a = i*120 + 30; c = math.radians(a); b.part(math.sin(c)*w*.75, .5*s, math.cos(c)*w*.75, w*.36, 2.4*s, w*.9, shade(bk, .92), 'Wood', r=(38, a, 0), shadow=False)
+            b.part(math.sin(c)*w*.95, h*.92, math.cos(c)*w*.95, w*.34, h*.55, w*.34, bk, 'Wood', r=(42, a, 0), shadow=False, **k)
+        g = rx.choice((0x4D7A35, 0x58863C, 0x467233)); crown(b, 0, h + (5.4 if big else 3)*s, 0, (16 if big else 10.6)*s, 8 if big else 6, g, s)
+        if big:
+            for i in range(3): a = i*2.1 + .4; r = rx.uniform(4, 8)*s; ln = rx.uniform(4, 9)*s; b.box(math.cos(a)*r, h + 1*s - ln, math.sin(a)*r, .22, ln, .22, 0x7A6248, 'Wood', shadow=False, **k)
+def crown(b, x, y, z, R, n, c, s, leaf=None):
+    """Leafy crown: a dark heart and a ring of lighter clumps at different heights."""
+    k = dict(solid=False); b.ball(x, y, z, R*1.02, shade(c, .8), 'Grass', **k); o = rx.uniform(0, 6)
+    for i in range(n):
+        a = o + i*2*math.pi/(n - 1) if i else 0; q = R*rx.uniform(.52, .66) if i else 0; v = R*rx.uniform(-.2, .16) if i else R*.42; d = R*rx.uniform(.58, .76)
+        px, py, pz = x + math.cos(a)*q, y + v, z + math.sin(a)*q; b.ball(px, py, pz, d, shade(c, .93 + .22*(v/R + .2) + rx.uniform(-.03, .03)), 'Grass', shadow=i % 2 == 0, **k)
+        if leaf:                                    # blossoms sit on the outside of every clump
+            for j in range(2): t, u_ = a + rx.uniform(-.8, .8), rx.uniform(.1, .9); b.ball(px + math.cos(t)*math.cos(u_)*d*.44, py + math.sin(u_)*d*.44, pz + math.sin(t)*math.cos(u_)*d*.44, rx.uniform(1.0, 1.7)*s, leaf, 'SmoothPlastic', shadow=False, **k)
 def rock(b, s=1.0, c=0x7C756B):
     for i in range(2): b.part(rnd.uniform(-2, 2)*s, 1*s, rnd.uniform(-2, 2)*s, rnd.uniform(3, 6)*s, rnd.uniform(3, 5)*s, rnd.uniform(3, 6)*s, shade(c, rnd.uniform(.85, 1.1)), 'Slate', r=(rnd.uniform(-20, 20), rnd.uniform(0, 90), rnd.uniform(-20, 20)), name='Rock')
 def broken_wall(b, L=20, c=OLD):
@@ -319,9 +380,10 @@ def palisade(b, L):
     for i in range(int(L/3.4)): b.part(-L/2 + i*3.4 + 1.7, 4.4, 0, 2.6, 11 + (i % 3), 2.6, shade(0x6B4A2C, .9 + (i % 3)*.08), 'Wood', r=(0, i*17, 0))
 
 # ---------- people, animals, vehicles ----------
-def person(b, name, cloth=0x8C2F2A, top=None, skin=0xC68E63, hat=None, hatc=0xC9A24A, hair=0x1E1512, robe=False, sash=None, prop=None):
+def person(b, name, cloth=0x8C2F2A, top=None, skin=0xC68E63, hat=None, hatc=0xC9A24A, hair=0x1E1512, robe=False, sash=None, prop=None, folk=None):
     """Static NPC, about 5 studs tall, facing -Z."""
     m = b.model(name); b = m; k = dict(solid=False)
+    if folk: m.o.tag('Folk').attr(Folk=folk)      # the client swaps this block figure for a dressed, animated one (src/client/Folk.lua)
     top = skin if top is None else top
     for x in (-.5, .5): b.box(x, 0, 0, .95, 1.1 if not robe else 2, 1, skin if not robe else cloth, **k)
     b.box(0, 1 if not robe else .3, 0, 2.15, 1.3 if not robe else 2, 1.2, cloth, 'Fabric', **k)
@@ -342,33 +404,61 @@ def person(b, name, cloth=0x8C2F2A, top=None, skin=0xC68E63, hat=None, hatc=0xC9
     elif prop == 'hammer': b.part(1.6, 2.4, -1.4, .3, .3, 2.4, 0x5A3A22, 'Wood', **k); b.box(1.6, 2, -2.5, .9, .9, 1.4, 0x55585C, 'Metal', **k)
     return m
 
-def horse(b, c=0x7A4B2B, saddle=True, anchored=True, name='Horse'):
-    """Origin at ground, facing -Z. Leg parts are named Leg1..4 so a client script can swing them."""
-    m = b.model(name); k = dict(solid=False, anchored=anchored); d = shade(c, .55)
-    r = m.part(0, 4.7, 0, 2.6, 2.7, 6, c, name='Body', **k); m.o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
-    m.part(0, 4.8, -2.7, 2.7, 2.8, 2, c, r=(12, 0, 0), **k); m.part(0, 4.8, 2.6, 2.7, 2.7, 1.8, shade(c, .95), **k)
-    m.part(0, 6.6, -3.9, 1.5, 3.8, 1.9, c, r=(-32, 0, 0), **k); m.part(0, 8.1, -5.3, 1.3, 1.5, 3, c, r=(-24, 0, 0), **k); m.part(0, 7.5, -6.5, 1.05, 1.1, 1, shade(c, .8), r=(-24, 0, 0), **k)
-    m.part(0, 7.2, -3.2, .5, 3.6, 1.2, d, r=(-32, 0, 0), **k)
-    for x in (-.42, .42): m.part(x, 9.2, -4.6, .35, .9, .3, c, **k); m.part(x*1.6, 8.4, -5.5, .12, .34, .34, 0x15100D, **k)
-    for i, (x, z) in enumerate(((-.85, -2.5), (.85, -2.5), (-.85, 2.6), (.85, 2.6))): m.part(x, 1.9, z, .85, 3.8, .95, shade(c, .9), name='Leg%d' % (i + 1), **k)
-    m.part(0, 4.2, 3.9, .7, 3.4, .7, d, r=(-18, 0, 0), name='Tail', **k)
-    if saddle: m.part(0, 6.15, .2, 2.8, .5, 2.8, 0x8C2A22, 'Fabric', **k); m.part(0, 6.5, 1.4, 2.4, .8, .5, GOLD, **k)
-    return m
-def elephant(b, howdah=True, anchored=True, name='Elephant', royal=True):
-    m = b.model(name); k = dict(solid=False, anchored=anchored); c = 0x7D7A78; d = shade(c, .85)
-    r = m.part(0, 9, 0, 8, 7.4, 11, c, 'Slate', name='Body', **k); m.o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
-    m.part(0, 9.6, 0, 6.8, 7.6, 12.6, c, 'Slate', **k); m.part(0, 11.4, -7.6, 5.6, 5.8, 4.6, c, 'Slate', **k); m.part(0, 13.6, -7.4, 4.2, 2.2, 3.6, d, 'Slate', **k)
-    for x in (-1, 1): m.part(x*4.2, 11.4, -6.4, .5, 5.4, 4.4, d, 'Slate', r=(0, x*24, 0), name='Ear', **k); m.part(x*1.7, 8.2, -10.8, .6, .6, 4.4, 0xF3EBD6, 'SmoothPlastic', r=(18, 0, 0), **k); m.part(x*2.85, 12.2, -8.6, .15, .5, .5, 0x15100D, **k)
-    for i, (y, z, w, h, a) in enumerate(((9.4, -10.4, 2.3, 3.6, 12), (6.6, -10.9, 1.9, 3.2, 4), (4, -10.9, 1.5, 2.8, -6), (2.2, -11.5, 1.2, 1.8, -50))): m.part(0, y, z, w, h, w, d, 'Slate', r=(a, 0, 0), **k)
-    for i, (x, z) in enumerate(((-2.5, -3.9), (2.5, -3.9), (-2.5, 3.9), (2.5, 3.9))): m.part(x, 3, z, 2.8, 6, 2.9, d, 'Slate', name='Leg%d' % (i + 1), **k)
-    m.part(0, 9, 6.6, .6, 5, .6, d, 'Slate', name='Tail', **k)
-    if howdah:
-        m.part(0, 13.3, .6, 8.6, .5, 8, 0xA5201C, 'Fabric', **k); m.part(0, 13.0, .6, 9, .5, 6, GOLD, **k)
-        for x in (-1, 1): m.part(x*4.3, 10.6, .6, .3, 5, 6.6, 0xA5201C, 'Fabric', **k)
-        m.part(0, 14, .8, 5, .8, 5, 0x6B3F20, 'Wood', **k); m.part(0, 11.9, -9.95, 3, 2.4, .3, GOLD, **k)
-        if royal:
-            for x in (-2.3, 2.3): m.part(x, 15.2, .8, .4, 1.8, 5, GOLD, **k)
-            m.part(0, 15, 3.2, 5, 1.4, .4, GOLD, **k)
+def _limb(m, a, b, w, d, c, over=0., **k):
+    """Box running from a to b (local frame); its own +Y points back at a."""
+    v = [a[i] - b[i] for i in range(3)]; L = math.sqrt(sum(q*q for q in v)); y = [q / L for q in v]
+    x = [y[1], -y[0], 0] if abs(y[0]) > 1e-6 else [1, 0, 0]; n = math.sqrt(sum(q*q for q in x)); x = [q / n for q in x]
+    e = [x[1]*y[2] - x[2]*y[1], x[2]*y[0] - x[0]*y[2], x[0]*y[1] - x[1]*y[0]]
+    R = tuple(q for i in range(3) for q in (x[i], y[i], e[i]))
+    return B(m.o, *m.world(*[(a[i] + b[i]) / 2 for i in range(3)]), R=mm(m.R, R)).part(0, 0, 0, w, L * (1 + over), d, c, **k)
+# Horse joints: the same numbers are in src/shared/HorseRig.lua
+H_UP, H_LO, H_HIP, H_RISE = 2.2, 2.0, 4.05, .45
+def horse(b, c=0x6E3D25, saddle=True, anchored=True, name='Horse', war=False):
+    """Block horse, origin at ground, facing -Z, standing. HUp/HLo/HHoof 1..4, HNeck, HTail1..4 are joints; a part named W:X rides on joint X, the rest on Body."""
+    m = b.model(name); k = dict(solid=False, anchored=anchored); u = m.at(0, H_RISE, 0)
+    if war: c, sock, hoof, hair = 0x3B2A24, 0xD9CDB8, 0x14100E, 0x17110F
+    else: sock, hoof, hair = c, shade(c, .38), shade(c, .42)
+    RED, NK = 0x9C1F1B, dict(name='W:HNeck', **k); t = dict(shadow=False, **k); NT = dict(shadow=False, **NK)
+    r = u.part(0, 4.75, .1, 2.3, 2.3, 5.2, c, name='Body', **k); m.o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
+    u.part(0, 4.75, -2.05, 2.5, 2.75, 2.1, shade(c, 1.03), r=(8, 0, 0), **k); u.part(0, 4.95, 2.1, 2.5, 2.55, 2.3, shade(c, .98), r=(-8, 0, 0), **k)
+    u.part(0, 5.85, -1.3, 1.5, .5, 2.6, c, r=(4, 0, 0), **k); u.part(0, 3.6, .2, 2, .4, 4.2, shade(c, .88), **k)
+    # neck and head
+    u.part(0, 6, -2.9, 1.6, 2.7, 2.1, c, r=(-34, 0, 0), name='HNeck', **k); u.part(0, 7.3, -3.85, 1.4, 2.2, 1.8, shade(c, 1.03), r=(-30, 0, 0), **NK)
+    u.part(0, 8.15, -4.8, 1.35, 1.5, 1.7, c, r=(-28, 0, 0), **NK); u.part(0, 7.65, -5.85, 1.1, 1.12, 1.5, shade(c, 1.03), r=(-28, 0, 0), **NK); u.part(0, 7.2, -6.7, 1.16, 1.1, .75, shade(c, .75), r=(-28, 0, 0), **NK)
+    for x in (-1, 1):
+        u.part(x*.6, 8.45, -5.15, .2, .36, .36, 0x120D0A, r=(-28, 0, 0), **NT); u.part(x*.66, 8.55, -5.25, .12, .12, .12, 0xFFFFFF, r=(-28, 0, 0), **NT); u.part(x*.3, 7.3, -7.05, .2, .2, .1, 0x1A120D, r=(-28, 0, 0), **NT)
+        u.part(x*.42, 9.15, -4.3, .36, .85, .3, c, r=(-10, 0, -x*8), **NK); u.part(x*.42, 9.12, -4.45, .2, .55, .08, shade(c, .6), r=(-10, 0, -x*8), **NT)
+        u.part(x*.8, 4.25, -2.2, 1.05, 2.3, 1.5, shade(c, .97), r=(-6, 0, 0), **k); u.part(x*.78, 4.3, 2.35, 1.1, 2.6, 1.9, shade(c, .95), r=(10, 0, 0), **k)
+    for i in range(7):      # mane: the lowest locks stay on the body
+        q = i/6; kk = NK if i < 6 else k; f = .9 + .14*(i % 2)
+        u.part(0, 8.95 - q*2.9, -3.95 + q*2, .5, .95, .85, shade(hair, f), r=(-32, 0, 0), **kk); u.part(.7 + .14*q, 8.35 - q*2.7, -3.7 + q*1.9, .26, 1.2 + .3*q, .62, shade(hair, f), r=(-22, 0, 8), **kk)
+    u.part(0, 8.95, -5, .6, .3, .95, hair, r=(-28, 0, 0), **NK); u.part(0, 8.55, -5.68, .45, .75, .2, hair, r=(-20, 0, 0), **NK)
+    # legs, slightly bent to stand
+    for i, (x, z) in enumerate(((-.78, -2.25), (.78, -2.25), (-.78, 2.4), (.78, 2.4))):
+        n = i + 1; fore = i < 2; h = H_HIP + H_RISE - .55; a = math.acos((H_UP**2 + h*h - H_LO**2) / (2*H_UP*h)) * (1 if fore else -1); J = (x, H_HIP + H_RISE - math.cos(a)*H_UP, z - math.sin(a)*H_UP)
+        _limb(m, (x, H_HIP + H_RISE, z), J, .84, .95 if fore else 1.1, c, .18, name='HUp%d' % n, **k); _limb(m, J, (x, .55, z), .68, .74, sock, .14, name='HLo%d' % n, **k)
+        m.part(x, .27, z, .84, .54, .95, hoof, name='HHoof%d' % n, **k); m.part(x, .53, z, .78, .26, .84, shade(sock, .92), name='W:HHoof%d' % n, **t)
+    q, a = (5.75, 3.05), 30
+    for i in range(4):
+        a -= 5; e = (q[0] - math.cos(math.radians(a))*1.2, q[1] + math.sin(math.radians(a))*1.2); _limb(u, (0, *q), (0, *e), (.62, .8, .7, .45)[i], (.62, .78, .62, .4)[i], shade(hair, 1 - .05*i), .12, name='HTail%d' % (i + 1), **k); q = e
+    disc = lambda q, x, y, z, d, h, col, **kk: q.part(x, y, z, h, d, d, col, shape=2, **kk)
+    if saddle:
+        cl, ed, top, dr = (RED, GOLD, 0x6B1512, 1.66) if war else (0x8A3A2A, 0xC79A4A, 0x5A2F1C, 1.25)
+        u.part(0, 6.1, .2, 2.5, .16, 2.9, cl, **k); u.part(0, 6.22, .15, 1.5, .22, 1.9, top, **k)
+        u.part(0, 6.5, 1.15, 1.5, .7, .24, ed if war else top, r=(-14, 0, 0), **k); u.part(0, 6.45, -.85, 1.1, .5, .22, ed if war else top, r=(14, 0, 0), **k)
+        for x in (-1, 1):
+            y = 6.15 - dr/2; u.part(x*1.28, y, .2, .14, dr, 2.9, cl, **k); u.part(x*1.34, y - dr/2 + .1, .2, .1, .2, 2.92, ed, **t)
+            for z in (-1.13, 1.53): u.part(x*1.34, y, z, .1, dr, .2, ed, **t)
+            if war:
+                for j in range(9): u.part(x*1.33, y - dr/2 - .13, -1.12 + j*.33, .08, .28, .2, ed, **t)
+                disc(u, x*1.38, y, .2, .95, .12, GOLD, **t); disc(u, x*1.43, y, .2, .52, .12, 0x1F6B57, **t)
+            else: _limb(u, (x*1.4, 6.0, .1), (x*1.7, 5.0, .1), .1, .16, 0x3A2114, **t); u.part(x*1.74, 4.88, -.05, .5, .1, .55, 0xB9BDC2, 'Metal', **t)
+    if war:
+        for x in (-1, 1):
+            _limb(u, (x*1.3, 5.7, -1.2), (x*1.32, 4.45, -3.05), .14, .3, RED, .04, **t); _limb(u, (x*.74, 8.75, -4.75), (x*.62, 7.35, -5.95), .1, .2, RED, .03, **NT); u.ball(x*.74, 8.05, -5.05, .34, GOLD, **NT)
+            for y, z in ((4.72, -2.6), (5.2, -2.0)): u.ball(x*1.38, y, z, .28, GOLD, **t); u.part(x*1.38, y - .42, z, .2, .7, .2, GOLD, **t)
+        u.part(0, 4.4, -3.18, 2.7, .32, .14, RED, r=(8, 0, 0), **t); u.part(0, 4.35, -3.27, .5, .5, .14, GOLD, r=(8, 0, 45), **t); u.part(0, 7.62, -6.2, 1.2, 1.2, .2, RED, r=(-28, 0, 0), **NT)
+        u.part(0, 9.3, -4.75, .32, .45, .32, GOLD, **NT); pl = u.part(0, 10, -4.7, .42, 1.2, .48, RED, r=(8, 0, 0), **NT); Inst('SpecialMesh', 'Mesh', pl, MeshType=Tok(3))
     return m
 def ox(b, c=0xB79A78, anchored=True):
     k = dict(solid=False, anchored=anchored); b.part(0, 3.6, 0, 2.3, 2.6, 5, c, **k); b.part(0, 5.1, -1.5, 1.5, 1, 1.5, c, **k); b.part(0, 4.3, -3.3, 1.3, 1.5, 1.8, shade(c, .85), **k)
@@ -376,8 +466,9 @@ def ox(b, c=0xB79A78, anchored=True):
         b.part(x*.9, 5.4, -3.3, .3, 1.6, .3, 0xE9DFC8, r=(0, 0, x*-22), **k)
         for z in (-1.8, 1.8): b.part(x*.75, 1.2, z, .75, 2.5, .8, shade(c, .8), name='Leg%d' % ((1 if x < 0 else 2) + (0 if z < 0 else 2)), **k)
 def wheel(b, x, z, d, c=0x5A3A22):
-    b.part(x, d/2, z, .5, d, d, c, 'Wood', shape=2, solid=False, anchored=True, name='Wheel'); b.part(x*1.03, d/2, z, .5, d*.78, d*.78, shade(c, 1.5), 'Wood', shape=2, solid=False, anchored=True)
-    for a in (0, 60, 120): b.part(x*1.06, d/2, z, .5, d*.9, .45, shade(c, .8), 'Wood', r=(a, 0, 0), solid=False, anchored=True)
+    n = 1 + sum(q.name.startswith('Hub') for q in b.o.kids)      # HubN turns, WheelN rides on it (src/server/Vehicles.lua)
+    b.part(x, d/2, z, .5, d, d, c, 'Wood', shape=2, solid=False, anchored=True, name='Hub%d' % n).attr(R=d/2); b.part(x*1.03, d/2, z, .5, d*.78, d*.78, shade(c, 1.5), 'Wood', shape=2, solid=False, anchored=True, name='Wheel%d' % n)
+    for a in (0, 60, 120): b.part(x*1.06, d/2, z, .5, d*.9, .45, shade(c, .8), 'Wood', r=(a, 0, 0), solid=False, anchored=True, name='Wheel%d' % n)
 def vehicle(b, kind):
     """Drivable: invisible root at ground+2, driver VehicleSeat, passenger Seats. Server scripts weld everything to Root."""
     m = b.model(kind); k = dict(solid=False, anchored=True); o = m.o; o.tag('Vehicle').attr(Kind=kind)
@@ -426,7 +517,7 @@ def cannon(b):
 def forge(b):
     m = b.model('Forge'); m.box(0, -1, 0, 9, 5, 7, 0x6F665C, 'Slate'); m.box(0, 4, 1.8, 7, 11, 3.4, 0x6F665C, 'Slate'); m.box(0, 15, 1.8, 4, 6, 2.6, 0x5C544B, 'Slate')
     p = m.box(0, 4, -1.2, 5, .8, 3.4, 0xFF6A1F, 'Neon', solid=False); m.light(p, 0xFF7A2A, 24, 1.5, tag='AlwaysLight')
-    m.box(8, 0, -3, 2, 2.6, 2, 0x5A3A22, 'Wood'); a = m.box(8, 2.6, -3, 2, 1.4, 4.4, 0x4A4E54, 'Metal', name='Anvil'); a.tag('Forge')
+    m.box(8, -.5, -3, 2.4, 2, 2.4, 0x5A3A22, 'Wood'); m.box(8, 1.5, -3, 1.1, .5, 2, 0x4A4E54, 'Metal', shadow=False); a = m.box(8, 2, -3, 1.5, .7, 3.6, 0x4A4E54, 'Metal', name='Anvil'); a.tag('Forge')
     for x in (-7, 12):
         for z in (-7, 5): m.box(x, -1, z, .9, 14, .9, 0x5A3A22, 'Wood')
     m.slopes(2.5, 12.6, -1, -.2, 12.5, 5, 16, .7, 0x957240, 'Sand')

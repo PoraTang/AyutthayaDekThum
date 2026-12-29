@@ -3,7 +3,8 @@ import math, struct, base64
 from xml.sax.saxutils import escape
 MAT = dict(Plastic=256, SmoothPlastic=272, Neon=288, Wood=512, WoodPlanks=528, Marble=784, Slate=800, Concrete=816, Granite=832,
            Brick=848, Pebble=864, Cobblestone=880, Rock=896, Sandstone=912, Basalt=788, Limestone=820, Pavement=836, CorrodedMetal=1040,
-           Foil=1072, Metal=1088, Grass=1280, LeafyGrass=1284, Sand=1296, Fabric=1312, Mud=1344, Ground=1360, Glass=1568,
+           Foil=1072, Metal=1088, Grass=1280, LeafyGrass=1284, Sand=1296, Fabric=272, Mud=1344, Ground=1360, Glass=1568,
+           # Fabric is drawn as SmoothPlastic: Roblox's own Fabric texture turns bright cloth almost black
            Cardboard=2304, Carpet=2305, CeramicTiles=2306, ClayRoofTiles=2307, RoofShingles=2308, Leather=2309, Plaster=2310)
 _id = [0]
 class Inst:
@@ -106,7 +107,7 @@ class B:
         for sx, sz, ry in ((1, 1, 90), (-1, 1, 0), (-1, -1, -90), (1, -1, 180)):
             a, b = (w/2, d/2) if ry % 180 == 0 else (d/2, w/2)
             s.part(x + sx*w/4, y0 + h/2, z + sz*d/4, a, h, b, color, mat, r=(0, ry, 0), cls='CornerWedgePart', **k)
-    def light(s, part, color=0xFFB45A, rng=26, br=1.2, tag='NightLight'):
+    def light(s, part, color=0xFFA24A, rng=34, br=2.0, tag='NightLight'):
         l = Inst('PointLight', 'Light', part, Brightness=float(br), Range=float(rng), Shadows=False, Color=C3(color), Enabled=tag != 'NightLight'); l.tag(tag); return l
     def sign(s, x, y, z, w, h, text, color=0x5A3216, tc=0xFFE7B0, yaw=0, both=True, thick=.6):
         p = s.part(x, y, z, w, h, thick, color, 'Wood', r=(0, yaw, 0), name='Sign', solid=False)
