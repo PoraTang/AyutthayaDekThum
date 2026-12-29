@@ -615,7 +615,7 @@ local ACT = {
 	flinch = function(u, _, r) local b = math.sin(math.pi * math.min(1, u / r) ^ 0.55); return 34 * b, 24 * b, 30 * b, 30 * b, 22 * b, -22 * b end,
 	stun = function(u, _, r) local b = math.min(ease(u / 0.25), 1 - ease((u - r + 0.3) / 0.3)); return 22 * b, 10, 26 * b, 10, math.sin(u * 5) * 10 * b, 44 * b, -0.9 * b end,
 }
-ACT.blink, ACT.orbs, ACT.rocks = ACT.call, ACT.call, ACT.slam
+ACT.blink, ACT.orbs, ACT.rocks, ACT.loot = ACT.call, ACT.call, ACT.slam, ACT.slam
 function F.foeAct(m, name, wind, rest)
 	local f = F.foes[m]
 	if f then f.act = { name = name, t = 0, wind = wind, dur = wind + rest, rest = rest } end

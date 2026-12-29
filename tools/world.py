@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
 from rbx import *
 import kit as K, animals, caves, decor as D, grand as GR, sites
-import masters, sita
+import masters, sita, monkeyden
 from nav import graph
 from kit import rnd
 X0, Z0, NX, NZ, C = -2048, -2560, 896, 1216, 4
@@ -436,6 +436,8 @@ def build(root):
     npc('port', 'เจ้าสัวเฮง', 'พ่อค้าท่าสำเภา', *PX(ex_-48, 1728), 90, y=.6, cloth=0x7B3F61)
     for id_, nm_, ti_, x_, z_, yw_, y_ in masters.build(F, B, ground, lambda x, z: 1.2): npc(id_, nm_, ti_, *PX(x_, z_), yw_, y=y_)      # อาจารย์ 8 คน
     for id_, nm_, ti_, x_, z_, yw_, y_ in sita_: npc(id_, nm_, ti_, *PX(x_, z_), yw_, y=y_)
+    q = PX(*monkeyden.C); res(q[0]-24, q[1]-22, q[0]+24, q[1]+24); q = PX(*monkeyden.MAN); res(q[0]-5, q[1]-4, q[0]+10, q[1]+3)          # จองที่ให้รังโจรลิง ตัวรังสร้างท้ายสุด ของอื่นในแมพจะได้อยู่ที่เดิม
+    DATA['camps'].append(dict(kind='monkey', name='รังโจรลิง', pos=(monkeyden.C[0], monkeyden.C[1]-6), n=5, r=22)); DATA['bosses'].append(('boss_monkey', monkeyden.C[0], monkeyden.C[1]+4, 34))
     DATA['herd'] = (-1080, -1330); cx_ = min(next(x_ for x_ in range(420, 700, 2) if is_water(x_, z_)) for z_ in range(1590, 1640, 6)) - 42; DATA['cartSpot'] = (cx_, 1612); print('  port cart', cx_, ex_)
     for _ in range(22): rnd.random()          # keeps later random placements where they were
     def folk(kind, px, py, yaw, cloth=0x8C2F2A, top=None, y=None, dz=0, dy=0, **kw): K.person(at('NPCs', px, py, yaw, y).at(0, dy, dz), 'Villager', folk=kind, cloth=cloth, top=top, **kw)
@@ -577,7 +579,7 @@ def build(root):
         D.sampan(P_(*q, yw + 180*(k_ % 2), -.5), k_); moored.append(q); k_ += 1
     print('  street details', n_, 'canal traders', k_)
     if new: import ground as GD; DATA['placed'] = GD.finish(__import__('sys').modules[__name__], F, DATA); print('  ', DATA['placed'])
-    meadow(F)
+    meadow(F); st_ = [(o_, o_.getstate()) for o_ in {id(o_): o_ for m_ in (K, D, caves, GR, sites, masters, sita) for o_ in vars(m_).values() if isinstance(o_, random.Random)}.values()]; g_ = random.getstate(); monkeyden.build(F, ground, npc, PX); [o_.setstate(v_) for o_, v_ in st_]; random.setstate(g_); DATA['labels'].append(('รังโจรลิง', *monkeyden.C))
     # ---- road graph and quest targets for the guide ----
     segs = [(W((a, y_)), W((b_, y_))) for y_, a, b_, w in ROAD_H] + [(W((x_, a)), W((x_, b_))) for x_, a, b_, w in ROAD_V]
     for p in PATHS + [q for q, _ in LANES] + [[PX(*q) for q in ((-1150, -1370), (-1165, -1335), (-1135, -1285), (-1085, -1272), (-1030, -1268), (-1010, -1290))]] + [[(140, 1180), (196, 1200)], [(330, 1252), (388, 1254)], [(495, 112), (495, 28)], [(106, 520), (12, 520)], [(652, 520), (772, 520)], [(430, 1024), (420, 1032), (420, 1084)]]: segs += [(W(a), W(b_)) for a, b_ in zip(p, p[1:])]

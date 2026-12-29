@@ -42,7 +42,7 @@ local function form(kind, want)
 	for _, f in ipairs(all) do if f.art == want or want == "lead" and f.lead then pick = f end; sum = sum + f.w end
 	if not pick then local r = rng:NextNumber(0, sum); for _, f in ipairs(all) do if f.w > 0 then pick = f; r = r - f.w; if r <= 0 then break end end end end
 	if made[pick] then return made[pick] end
-	local d = table.clone(base); d.name, d.art, d.lead, d.guard, d.shoot, d.scale = pick.name, pick.art, pick.lead, pick.guard, pick.shoot, pick.scale or base.scale
+	local d = table.clone(base); d.name, d.art, d.lead, d.guard, d.shoot, d.stone, d.scale = pick.name, pick.art, pick.lead, pick.guard, pick.shoot, pick.stone, pick.scale or base.scale
 	for _, k in ipairs({ "hp", "damage", "money", "xp", "speed" }) do d[k] = base[k] * (pick[k] or 1); if k ~= "speed" then d[k] = math.floor(d[k] + 0.5) end end
 	if pick.arm then d.arms = { pick.arm } end
 	if pick.extra then d.drops = table.clone(base.drops); table.move(pick.extra, 1, #pick.extra, #d.drops + 1, d.drops) end
@@ -262,7 +262,8 @@ function E.spawn(kind, x, z, radius, fromY, camp, want)
 		E.share(e, kind)
 		if e.data.boss and not e.war then
 			local names = {}; for plr in pairs(e.hurt) do if plr.Parent then table.insert(names, plr.DisplayName) end end
-			RS.Event:FireAllClients("bossdown", kind, table.concat(names, ", "))
+			if e.data.minor then for plr in pairs(e.hurt) do if plr.Parent then RS.Event:FireClient(plr, "bossdown", kind, table.concat(names, ", ")) end end
+			else RS.Event:FireAllClients("bossdown", kind, table.concat(names, ", ")) end
 			if e.data.back then task.delay(e.data.back, E.boss, kind) end
 		end
 		Debris:AddItem(m, 3)
@@ -537,6 +538,9 @@ local function leap(e, a, alive, n, r, power, suck)
 	return 2.4
 end
 function MOVES.leap(e, a, alive) return leap(e, a, alive, 1, 9, 1.2, 0.03) end
+-- จ่าฝูงลิง: กระโดดทุบ และปาของจากถุง
+function MOVES.pounce(e, a, alive) return leap(e, a, alive, 1, 8, 1.1) end
+MOVES.loot = rain("loot", 4, 6, 0.75)
 function MOVES.hop(e, a, alive) return leap(e, a, alive, 3, 9, 0.95) end
 -- ฟันสามจังหวะ จังหวะสุดท้ายหนักและกว้าง
 function MOVES.combo(e, a, alive)
@@ -565,7 +569,7 @@ function MOVES.axe(e, a, alive)
 	return 3
 end
 local WHEN = { -- ระยะที่ใช้ท่าได้ { ใกล้สุด, ไกลสุด }
-	zap = { 0, 70 }, thunder = { 0, 30 }, pool = { 0, 60 }, pull = { 0, 27 }, wail = { 0, 32 }, leap = { 4, 48 }, hop = { 0, 50 }, axe = { 5, 62 },
+	zap = { 0, 70 }, thunder = { 0, 30 }, pool = { 0, 60 }, pull = { 0, 27 }, wail = { 0, 32 }, leap = { 4, 48 }, pounce = { 9, 44 }, loot = { 10, 60 }, hop = { 0, 50 }, axe = { 5, 62 },
 }
 local function choose(e, a, dist)
 	local list = {}
@@ -588,7 +592,7 @@ local function shoot(e, a, alive)
 	act(e, "swing", 0.95, 0.6, function()
 		local to = a.root.Position; local d = to - e.root.Position; if d.Magnitude > e.data.shoot + 25 then return end
 		local hit, from = clear(e, to); if hit then to = hit.Position end
-		local t = math.max(0.12, (to - from).Magnitude / 95); RS.Event:FireAllClients("arrow", from, to, t)
+		local t = math.max(0.12, (to - from).Magnitude / 95); RS.Event:FireAllClients("arrow", from, to, t, e.data.stone)
 		if not hit then task.delay(t, function() if e.model.Parent then for _, x in ipairs(alive()) do if (x.root.Position - to).Magnitude < 3.4 then hurt(e, x, e.data.damage, true); break end end end end) end
 	end)
 	e.nextHit = e.busy + rng:NextNumber(0.9, 1.8)

@@ -132,6 +132,7 @@ end
 local Art = require(RS.Shared:WaitForChild("FolkArt"))
 for k, v in pairs(require(RS.Shared:WaitForChild("MasterArt"))) do Art[k] = v end -- อาจารย์ 8 คน
 do local S = require(RS.Shared:WaitForChild("SitaArt")); Art.bua, Art.seng = S.bua, S.seng end -- บ้านสีทา
+Art.cham = require(RS.Shared:WaitForChild("MonkeyArt")).cham -- พ่อค้าหน้ารังโจรลิง
 local Parts = require(script.Parent:WaitForChild("FoeParts"))
 local function copy(t) return { t[1], t[2], t[3] } end
 local function A(id, t)
@@ -157,7 +158,7 @@ end
 F.list = {
 	market = A("market"), palace = A("palace"), monk = monkLook(), fort = A("fort", { side = true }), japan = A("japan"), dutch = A("dutch", { side = true }), portugal = A("portugal", { side = true }), priest = A("priest", { side = true }),
 	smith = A("smith", { pose = "hammer", work = true }), lopburi = A("lopburi", { side = true, at = { 1.45, -0.2, -0.95 } }), bang = A("bang", { item = "pan", pose = "pan" }), mahout = A("mahout", { side = true }), north = A("north", { side = true }), shaman = A("shaman", { side = true }), stable = A("stable", { side = true }),
-	bua = A("bua", { greet = "wai" }), seng = A("seng", { pose = "hammer", work = true }),
+	bua = A("bua", { greet = "wai" }), cham = A("cham", { greet = "wai" }), seng = A("seng", { pose = "hammer", work = true }),
 	herder = A("c6", { pose = "stand", greet = "wai" }), port = A("c3", { pose = "clasp", greet = "wai" }),
 	m_fist = A("m_fist"), m_tiger = A("m_tiger"), m_fire = A("m_fire", { side = true }), m_shade = A("m_shade", { side = true, greet = "wai" }), m_stone = A("m_stone", { side = true }), m_hawk = A("m_hawk", { side = true }), m_naga = A("m_naga", { side = true }), m_bolt = A("m_bolt", { side = true }),
 	-- ทหารเฝ้าประตู: 13 หอก 14 ธนู 15 ปืนไฟ 16 ขุนศึก

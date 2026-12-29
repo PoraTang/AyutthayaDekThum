@@ -12,7 +12,8 @@ local P = require(script.Parent:WaitForChild("Poses"))
 local Art = require(Shared:WaitForChild("FoeArt"))
 Art.m_fist = require(Shared:WaitForChild("MasterArt")).m_fist -- ครูหมัดเหล็กตอนสู้บนเสา
 do local S = require(Shared:WaitForChild("SitaArt")); Art.sb1, Art.sb2, Art.buffalo = S.sb1, S.sb2, S.buffalo end -- โจรบุกบ้านสีทา
-local BOSS = { sg_lead = true, boss_buffalo = true } -- บอสที่ใช้หุ่นแบบเดียวกับกองโจร
+do local S = require(Shared:WaitForChild("MonkeyArt")); for _, k in ipairs({ "kong", "mk1", "mk2", "mk3" }) do Art[k] = S[k] end end -- รังโจรลิง
+local BOSS = { sg_lead = true, boss_buffalo = true, boss_monkey = true } -- บอสที่ใช้หุ่นแบบเดียวกับกองโจร
 local Parts = require(script.Parent:WaitForChild("FoeParts"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local F = require(script.Parent:WaitForChild("Fighter"))

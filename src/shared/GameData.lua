@@ -129,7 +129,7 @@ G.enemies = {
 
 -- อาวุธที่มีแต่ศัตรูถือ (model = ยืมรูปจากอาวุธอื่น, style = ชุดท่า)
 G.foeArms = {
-	foe_axe = { style = "pole", reach = 9.5 }, foe_pestle = { style = "pole", reach = 9.5 }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
+	foe_axe = { style = "pole", reach = 9.5 }, foe_pestle = { style = "pole", reach = 9.5 }, foe_mace = { style = "pole", reach = 9.5 }, foe_club = { style = "pole", reach = 8.5 }, foe_sling = { style = "bow", fx = C(150, 142, 130) }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
 	foe_jade_sword = { fx = C(120, 255, 200) }, foe_bow = { style = "bow", fx = C(90, 240, 180) }, foe_pike = { model = "spear", reach = 8.5 }, foe_halberd = { model = "glaive", reach = 9 },
 }
 -- แบบย่อยของศัตรูแต่ละกลุ่ม: art = หน้าตาใน FoeArt, w = โอกาสออก (มากกว่า = บ่อยกว่า), hp damage money xp = คูณจากค่าของกลุ่ม
@@ -143,6 +143,9 @@ G.enemies.sg_lead = { name = "นายกองหน้าอังวะ", ti
 -- โจรบุกบ้านสีทา เควสแรก (Raid.lua): เลือดน้อย ตีเบา ให้มือใหม่ชนะได้
 G.enemies.sita_bandit = { name = "ลูกน้องโจรเขาควาย", hp = 28, damage = 6, speed = 17, money = 3, xp = 6, wind = 0.6, arms = { "machete" }, drops = {} }
 G.enemies.boss_buffalo = { name = "โจรเขาควาย", title = "หัวหน้าโจรปล้นหมู่บ้าน", boss = true, level = 1, hp = 300, damage = 9, speed = 15, money = 30, xp = 40, moves = { "swing", "slam", "charge" }, drops = {} }
+-- รังโจรลิงก่อนถึงลพบุรี (เควส monkey_den): มือใหม่ถือดาบทองแดง   minor = ประกาศล้มบอสเฉพาะคนที่ช่วยตี
+G.enemies.monkey = { name = "โจรลิง", hp = 46, damage = 5, speed = 18, money = 5, xp = 10, wind = 0.6, arms = { "machete" }, drops = { { "wood", 0.3, 1 }, { "leather", 0.15, 1 } } }
+G.enemies.boss_monkey = { name = "จ่าฝูงลิง", title = "หัวหน้ารังโจรลิง", boss = true, minor = true, level = 3, hp = 600, damage = 10, speed = 18, money = 60, xp = 60, moves = { "swing", "slam", "pounce", "loot", "call" }, calls = "monkey", back = 75, drops = { { "leather", 1, 1 }, { "wood", 1, 2 }, { "copper", 1, 2 } } }
 G.enemies.m_fist = { name = "ครูหมัดเหล็ก", hp = 100, damage = 10, speed = 0, money = 0, xp = 0, wind = 0.6, arms = { "fist" }, drops = {} } -- คู่ซ้อมในด่านต่อยบนเสา
 G.forms = {
 	sg_lead = { { art = "e3", name = "นายกองหน้าอังวะ", arm = "glaive", w = 1, scale = 1.45 } },
@@ -151,6 +154,12 @@ G.forms = {
 		{ art = "sb2", name = "โจรขวาน", arm = "foe_axe", w = 1, hp = 1.4, damage = 1.2, speed = 0.92, scale = 1.06 },
 	},
 	boss_buffalo = { { art = "buffalo", name = "โจรเขาควาย", arm = "foe_pestle", w = 1, scale = 1.45 } },
+	monkey = {
+		{ art = "mk2", name = "ลิงมีดพร้า", arm = "machete", w = 3 },
+		{ art = "mk3", name = "ลิงไม้พลอง", arm = "foe_club", w = 2, hp = 1.2, speed = 0.94 },
+		{ art = "mk1", name = "ลิงหนังสติ๊ก", arm = "foe_sling", w = 2, hp = 0.7, damage = 0.8, shoot = 38, stone = true },
+	},
+	boss_monkey = { { art = "kong", name = "จ่าฝูงลิง", arm = "foe_mace", w = 1, scale = 1.5 } },
 	m_fist = { { art = "m_fist", name = "ครูหมัดเหล็ก", w = 1 } },
 	burma = {
 		{ art = "e1", name = "พลดาบพม่า", arm = "iron_sword", w = 3 },
@@ -242,7 +251,9 @@ G.quests = {
 	{ id = "blade", npc = "seng", title = "ดาบเล่มแรก", kind = "collect", items = { copper = 5 }, after = "sita_raid", forge = true,
 		offer = "เอ็งสู้โจรมือเปล่างั้นรึ บ้าดีเดือดนัก! ออกประตูหมู่บ้านไปหน่อยมีหินทองแดงอยู่ ขุดแร่มา 5 ก้อน ข้าจะตีดาบให้สักเล่ม", finish = "แร่ใช้ได้ เอ้า ดาบทองแดงของเอ็ง ข้าตีเป็นแค่นี้ล่ะ อยากได้ดีกว่านี้ต้องไปหาช่างในกรุง... อ้อ มีอีกเรื่อง เดี๋ยวมาคุยกับข้าใหม่", reward = { xp = 80, weapon = "copper_sword" } },
 	{ id = "first_horse", npc = "seng", title = "ม้าที่โจรทิ้งไว้", kind = "tame", target = "horse", count = 1, after = "blade", foal = true,
-		offer = "ตอนโจรหนี ม้ามันเตลิดเข้าทุ่งไปตัวหนึ่ง จับได้ก็เป็นของเอ็งไปเลย ตามรอยกีบหน้าประตูไป ค่อย ๆ เดินเข้าหา อย่าวิ่ง แล้วป้อนหญ้าให้มันไว้ใจ", finish = "ฮ่า ๆ มันยอมให้เอ็งขี่จริง ๆ! มีดาบมีม้าแล้ว ออกเดินทางได้ ขี่ตามถนนไปลพบุรี ผู้ใหญ่ทองกำลังหาคนช่วยปราบโจรอยู่", reward = { xp = 40 } },
+		offer = "ตอนโจรหนี ม้ามันเตลิดเข้าทุ่งไปตัวหนึ่ง จับได้ก็เป็นของเอ็งไปเลย ตามรอยกีบหน้าประตูไป ค่อย ๆ เดินเข้าหา อย่าวิ่ง แล้วป้อนหญ้าให้มันไว้ใจ", finish = "ฮ่า ๆ มันยอมให้เอ็งขี่จริง ๆ! มีดาบมีม้าแล้ว ออกเดินทางได้ ขี่ตามถนนไปลพบุรีนะ กลางทางช่วยดูลุงแช่มพ่อค้าหาบของด้วย ได้ยินว่าแกโดนลิงปล้น", reward = { xp = 40 } },
+	{ id = "monkey_den", npc = "cham", title = "รังโจรลิง", kind = "multi", after = "blade", tasks = { { kind = "kill", target = "monkey", count = 5 }, { kind = "kill", target = "boss_monkey", count = 1 } },
+		offer = "ช่วยด้วยพ่อหนุ่มแม่สาว! ฝูงลิงลงมาแย่งหาบข้าไปหมดเลย มันขนไปไว้ที่ปรางค์ร้างหลังทุ่งนี่เอง จ่าฝูงหงอนทองตัวเบ้อเริ่ม ใครผ่านทางไปลพบุรีก็โดนทุกคน", finish = "ได้ของคืนแล้ว ขอบใจจริง ๆ! เอ้า เงินนี่ข้าให้ จากนี้ทางไปลพบุรีก็โล่งแล้ว ตามถนนไปเลย ผู้ใหญ่ทองหัวหน้าเหมืองกำลังหาคนเก่งแบบเอ็งอยู่", reward = { xp = 70, money = 60 } },
 	{ id = "burma", npc = "palace", title = "ปราบกองโจรพม่า", kind = "kill", target = "burma", count = 5,
 		offer = "กองโจรพม่าตั้งค่ายอยู่นอกเมืองทางตะวันตก ปล้นชาวบ้านมาหลายวันแล้ว จงไปปราบมา 5 คน", finish = "ฝีมือสมคำร่ำลือ วังหลวงจะจดจำความชอบนี้ไว้", reward = { money = 150, xp = 130 } },
 	{ id = "learn_white", npc = "monk", title = "ศิษย์สายขาว", kind = "collect", items = { herb = 5 }, path = "white",
@@ -290,6 +301,7 @@ G.questById = {}
 for _, q in ipairs(G.quests) do G.questById[q.id] = q end
 
 G.idle = {
+	cham = "ลิงแถวลพบุรีน่ะ มือไวกว่าโจรคนอีก มีของกินอย่าถือให้มันเห็นเชียว",
 	market = "ผักสด ปลาสด เลือกดูก่อนได้จ้ะ ท่าเรืออยู่ริมประตูน้ำ", smith = "มีแร่เมื่อไหร่ก็มาใช้เตาข้าง ๆ ข้าได้", palace = "เขตพระราชฐาน สำรวมด้วย",
 	monk = "ทำดีไว้เถิดโยม", fort = "ปืนทุกกระบอกพร้อมยิงเสมอ", japan = "ดาบคือใจของผู้ถือ", dutch = "สินค้าจากบาตาเวียเพิ่งขึ้นท่า", portugal = "ระวังน้ำโลหะร้อน ๆ ด้วย",
 	priest = "ขอให้เดินทางปลอดภัย", lopburi = "ถ้ำอยู่ทางเหนือ เดินตามทางไป", bang = "ถ้ำอยู่ตีนเขาทางตะวันตกเฉียงใต้", mahout = "ช้างวิ่งชนโจรกระเด็นเลยนะ", north = "ลมแม่น้ำเย็นดีนะวันนี้",

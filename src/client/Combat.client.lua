@@ -615,8 +615,8 @@ Event.OnClientEvent:Connect(function(kind, a, b, c, d, e, f)
 	elseif kind == "fx" then local r = b and b:FindFirstChild("HumanoidRootPart"); if r then burst(r.Position, 10, EFFECT[a], { tex = a == "burn" and "fire_main" or a == "chain" and "sparkles_main" or "smoke_main", speed = 9, size = 1.2, life = 0.6, tr = 0.3, g = 6 }) end
 	elseif kind == "clang" then burst(a, 8, C(255, 226, 150), { speed = 18, size = 0.6 }); sound("draw", a, 1.7)
 	elseif kind == "arrow" then
-		local p = part(V3(0.16, 0.16, 2.6), CFrame.lookAt(a, b), C(90, 240, 180), 0, Enum.Material.Neon); sound("swing", a, 1.6)
-		task.spawn(function() local t0 = os.clock(); while os.clock() - t0 < c do p.CFrame = CFrame.lookAt(a:Lerp(b, (os.clock() - t0) / c), b + (b - a).Unit); Run.Heartbeat:Wait() end; p:Destroy(); burst(b, 7, C(120, 255, 200), { speed = 12, size = 0.5 }) end)
+		local p = d and part(V3(0.7, 0.7, 0.7), CFrame.new(a), C(120, 112, 102), 0, Enum.Material.Slate) or part(V3(0.16, 0.16, 2.6), CFrame.lookAt(a, b), C(90, 240, 180), 0, Enum.Material.Neon); sound("swing", a, 1.6) -- d = ก้อนหินจากหนังสติ๊ก
+		task.spawn(function() local t0 = os.clock(); while os.clock() - t0 < c do p.CFrame = CFrame.lookAt(a:Lerp(b, (os.clock() - t0) / c), b + (b - a).Unit); Run.Heartbeat:Wait() end; p:Destroy(); burst(b, 7, d and C(150, 142, 130) or C(120, 255, 200), { speed = 12, size = 0.5 }) end)
 	elseif kind == "arc" then bolt(a, b, C(206, 170, 255))
 	elseif kind == "quake" then
 		ring(a, b, C(255, 180, 110), 0.45); burst(a, 30, C(150, 126, 100), { tex = "smoke_main", speed = 40, size = 3, size2 = 6, glow = 0, tr = 0.4, life = 1, g = 0 }); sound("slam", a, 0.7)
@@ -631,6 +631,15 @@ Event.OnClientEvent:Connect(function(kind, a, b, c, d, e, f)
 			local p, q = c + V3(math.random(-8, 8), 46, math.random(-8, 8)), nil; Fx.bolt(p, c, C(196, 232, 255), 0.7); Fx.bolt(p + V3(3, 0, 2), c, C(120, 200, 255), 0.3)
 			ring(c, d, C(150, 220, 255), 0.3); burst(c, 14, C(190, 232, 255), { speed = 30, size = 0.8, life = 0.4 }); sound("slam", c, 1.7)
 			if far < 60 then kick(0.4) end
+		end)
+	elseif kind == "fall" and a == "loot" then -- จ่าฝูงลิงปาของจากถุง: มะพร้าว กล้วย หม้อดิน สลับกัน
+		danger(c, d, e)
+		local w = math.random(3); local p = part(w == 2 and V3(1.1, 1, 3) or V3(2.4, 2.4, 2.4), CFrame.new(b), w == 1 and C(110, 72, 42) or w == 2 and C(242, 198, 50) or C(168, 96, 62), 0, Enum.Material.SmoothPlastic, w ~= 2 and Enum.PartType.Ball or nil)
+		task.spawn(function()
+			local t0 = os.clock()
+			while os.clock() - t0 < e do local u = (os.clock() - t0) / e; p.CFrame = CFrame.new(b:Lerp(c, u) + V3(0, math.sin(math.pi * u) * 18, 0)) * CFrame.Angles(u * 9, u * 6, 0); Run.Heartbeat:Wait() end
+			local tone = p.Color; p:Destroy(); ring(c, d, C(240, 214, 160), 0.3); burst(c, 12, tone, { speed = 22, size = 0.8, life = 0.5 }); sound("slam", c, 1.5)
+			if (c - cam.CFrame.Position).Magnitude < 60 then kick(0.25) end
 		end)
 	elseif kind == "fall" then
 		danger(c, d, e)
