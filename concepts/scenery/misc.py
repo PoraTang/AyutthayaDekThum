@@ -141,14 +141,15 @@ def dump(L, path):
         for k, c, s, R, col in m: h = int(col[0]) << 16 | int(col[1]) << 8 | int(col[2]); P.append([k, *(round(float(v), 3) for v in (*c, *s, *R.flatten())), h, int(h in g)])
         E['parts'] = P; out.append(E)
     json.dump(out, open(path, 'w'))
-def items():
-    for i, (n, d, f) in enumerate(IT):
+NIGHTS = {20: [0, 7, -2, 0xFFC880, 130, 30], 22: [-1.5, 6, -7, 0xFFB060, 60, 26], 23: [0, 7, -7, 0xFFB070, 150, 26]}
+def items(L=IT, nights=NIGHTS, front=(17, 19)):
+    for i, (n, d, f) in enumerate(L):
         m = f()
         for j, (q, c, s, R, col) in enumerate(m):      # ฐานบางลง ของจะได้ใหญ่เต็มกรอบ
             if max(s[0], s[2]) > 6.5 and c[1]-s[1]/2 < -2: t = c[1]+s[1]/2; m[j] = (q, (c[0], (t-2)/2, c[2]), (s[0], t+2, s[2]), R, col)
-        B_ = np.array([p[1] for p in m if p[1][1] > -2]); h = B_[:, 1].max(); w = max(np.ptp(B_[:, 0]), 12); night = i in (20, 22, 23); d_ = max(w*1.18, h*1.75)*1.32+4; yaw = math.radians(24 if i not in (17, 19) else 14)
+        B_ = np.array([p[1] for p in m if p[1][1] > -2]); h = B_[:, 1].max(); w = max(np.ptp(B_[:, 0]), 12); night = i in nights; d_ = max(w*1.18, h*1.75)*1.32+4; yaw = math.radians(24 if i not in front else 14)
         E = dict(fx=[], pts=[]); cam, at = fit(m, yaw, .36); E.update(cam=cam, at=at, fov=33, sun=[40, 60, -46], sc=0xFFF0D0, si=3.3, amb=[0xE8F0FF, 0x8A7A5A, 1.7], fog=[0xF2EAD6, 400, 900], sky=[0xF2EAD6, 0xEADFC4], roll=0)
-        if night: E.update(sc=0x8AA0D8, si=1.1, amb=[0x5A6A9A, 0x2A2430, 1.5], sky=[0x141A34, 0x3A3A5E], fog=[0x2A2E4A, 400, 900], pl=[{20: [0, 7, -2, 0xFFC880, 130, 30], 22: [-1.5, 6, -7, 0xFFB060, 60, 26], 23: [0, 7, -7, 0xFFB070, 150, 26]}[i]], stars=1)
+        if night: E.update(sc=0x8AA0D8, si=1.1, amb=[0x5A6A9A, 0x2A2430, 1.5], sky=[0x141A34, 0x3A3A5E], fog=[0x2A2E4A, 400, 900], pl=[nights[i]], stars=1)
         print(i+1, n, len(m)); yield m, E
 # ---------- ถนนในเมือง ก่อน/หลัง ----------
 def place(m, f, x, z, yaw=0, k=1., y=.1, drop=2, keep=None):
