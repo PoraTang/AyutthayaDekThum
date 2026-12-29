@@ -17,6 +17,7 @@ function T.setState(s)
 		local nxt
 		for _, q in ipairs(G.quests) do if s.active[q.id] then nxt = q.id; break end end
 		if not nxt and T.id:find("^daily") then for i = 1, D.COUNT do if select(2, D.find("daily" .. i, s)) then nxt = "daily" .. i; break end end end
+		if not nxt and T.id == "sita_raid" then nxt = "find" end -- จบเควสแรกแล้วพาไปหาเควสต่อไป
 		T.set(nxt)
 	elseif not before and not T.id then
 		for _, q in ipairs(G.quests) do if s.active[q.id] then T.set(q.id); return end end

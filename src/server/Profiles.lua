@@ -10,7 +10,7 @@ local store
 pcall(function() store = game:GetService("DataStoreService"):GetDataStore("AyutthayaRPG_v1") end)
 
 local function fresh()
-	return { money = 20, xp = 0, level = 1, path = nil, items = {}, weapons = { machete = true }, up = {}, armors = {}, active = {}, done = {}, yant = { own = {}, wear = {} }, count = {}, horses = {} }
+	return { money = 20, xp = 0, level = 1, path = nil, items = {}, weapons = { machete = true }, up = {}, armors = {}, active = {}, done = {}, yant = { own = {}, wear = {} }, count = {}, horses = {}, home = "sita" } -- home: ผู้เล่นใหม่เกิดที่บ้านสีทาจนกว่าจะถึงกรุง (Raid.lua)
 end
 function P.get(plr) return P.data[plr] end
 -- เจ้าของเกม (และทุกคนตอนทดสอบใน Studio) ใช้อาวุธและชุดได้ทุกแบบ โดยไม่บันทึกว่าเป็นของที่หามาได้
@@ -158,6 +158,7 @@ function P.join(plr)
 		local result, saved = P.open(plr.UserId, session, studio and 1 or 8)
 		if result == "ok" then
 			for k, v in pairs(saved or {}) do d[k] = v end
+			if saved and next(saved) then d.home = saved.home end -- คนเก่าเกิดที่เมืองเหมือนเดิม
 			saves = true
 		elseif not studio then
 			-- ไม่ปล่อยให้เล่นต่อด้วยข้อมูลเปล่า เพราะทุกอย่างที่ทำจะหายหมด

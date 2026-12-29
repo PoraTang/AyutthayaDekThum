@@ -22,7 +22,8 @@ class G(k3.M):
     def roof(s, x, y, z, W, L, h, c, trim=None, gab=None, t=.5, yaw=0, rows=3, inset=.8, ov=.25):
         hay = roofmat(c) == 'Sand'; super().roof(x, y, z, W, L, h, c, trim, gab, t, yaw, rows if hay and not s.skirt else 0, inset, ov)
         if hay and s.skirt:          # เรือนไทยมีชายคาทับ เอาแถวจากเฉพาะช่วงบน
-            for q in (-1, 1):
+            with s.at(x, y, z, yaw):
+              for q in (-1, 1):
                 n = k3.V(q*h, W/2)/math.hypot(h, W/2)*(t/2+.05)
                 for j in (.22, .46, .7): a = k3.V(q*W/2, -h)*j+k3.V(0, h); e = k3.V(q*W/2, -h)*(j-.03)+k3.V(0, h); s.slab(a+n, e+n, 0, L, .12, c, .84)
         elif hay and L > 6:       # ชายจากรุ่ย ๆ

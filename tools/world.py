@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt as edt, gaussian_filter
 from rbx import *
 import kit as K, animals, caves, decor as D, grand as GR, sites
-import masters
+import masters, sita
 from nav import graph
 from kit import rnd
 X0, Z0, NX, NZ, C = -2048, -2560, 896, 1216, 4
@@ -60,8 +60,9 @@ for y, a, b in CAN_H: rect(canal, (a, y - CANAL_W/2), (b, y + CANAL_W/2 - 1))
 for x, a, b in CAN_V: rect(canal, (x - CANAL_W/2, a), (x + CANAL_W/2 - 1, b))
 CAN = arr(canal) & (I | (d_out < 6))
 WATER = ring | arr(river) | CAN
+_gz, _gx = np.mgrid[0:NZ, 0:NX]; WATER = sita.water(WATER, X0 + _gx*C + 2., Z0 + _gz*C + 2.)      # ตลิ่งหน้าบ้านสีทา
 # ---- outside roads ----
-PATHS = [[PX(*p) for p in q] for k, w, q in PLAN['roads'] if k == 'path'] + [[PX(*p) for p in q] for q in masters.PATHS]; LANES = [([PX(p[0]-9 if p[0] > 500 and -690 < p[1] < -590 else p[0], p[1]) for p in q], w/2) for k, w, q in PLAN['roads'] if k in ('ring', 'lane')]
+PATHS = [[PX(*p) for p in q] for k, w, q in PLAN['roads'] if k == 'path'] + [[PX(*p) for p in q] for q in masters.PATHS + sita.PATHS]; LANES = [([PX(p[0]-9 if p[0] > 500 and -690 < p[1] < -590 else p[0], p[1]) for p in q], w/2) for k, w, q in PLAN['roads'] if k in ('ring', 'lane')]
 roads = mask()
 for p in PATHS: line(roads, p, 11)
 PATHM = arr(roads) & ~I
@@ -80,6 +81,7 @@ for x0, z0, x1, z1 in PLAN['fields']: rect(fld, PX(x0, z0), PX(x1 - 4, z1 - 4))
 for c, rx, ry in ((PX(-1080, -1330), 70, 60), (PX(-1470, -1800), 52, 48), (PX(925, 930), 48, 42), (PX(500, 1700), 40, 34)): ell(VILL, c, rx, ry)
 for c, rx, ry in (((110, 1110), 120, 80), ((262, 1215), 115, 90), ((455, 1290), 95, 75), ((705, 1030), 75, 115), ((60, 100), 90, 70), ((860, 250), 85, 85), ((-125, 330), 70, 65), ((-262, 700), 60, 55), ((938, 60), 60, 55),
                   ((610, -240), 60, 55), ((455, -300), 120, 55), ((-255, 1290), 90, 60), ((600, -25), 80, 55), ((-30, 640), 70, 160), ((800, 640), 70, 170), ((420, 15), 170, 30), *((q, r_*.62, r_*.62) for q, r_ in BOSS_AT.values())): ell(VILL, c, rx, ry)
+poly(VILL, [PX(*sita.world(x, z)) for x, z in ((-104, sita.BANK), (104, sita.BANK), (104, sita.BACK + 10), (-104, sita.BACK + 10))])
 flat = arr(VILL) | arr(fld) | PATHM | I | WATER
 rs = np.random.RandomState(9)
 n1 = gaussian_filter(rs.randn(NZ, NX), 22); n1 /= n1.std(); n2 = gaussian_filter(rs.randn(NZ, NX), 7); n2 /= n2.std()
@@ -113,7 +115,7 @@ S[sq] = 17; S[sq & (n2 > .75)] = 14; S[sq & (ed_ < 6.5)] = 14; S[sq & (ed_ < 4.2
 S[sq & ((np.hypot(px_ - 400, py_ - 645) < 14.5) | (np.hypot(px_ - 352, py_ - 700) < 12))] = 5
 for r in (PALACE, WAT, MAHATHAT, PLAZA):
     x0, y0 = cell(*W(r[:2])); x1, y1 = cell(*W(r[2:])); s = np.s_[int(y0):int(y1)+1, int(x0):int(x1)+1]; S[s][ROADIN[s]] = 5
-S[WATER] = 12
+S = sita.paint(S, wx, wz, rag, WATER); S[WATER] = 12
 vj = mask(); ell(vj, (110, 1110), 95, 62); S[arr(vj) & ~WATER & (n2 < .2)] = 19
 
 # ---- caves (3-D carving) ----
@@ -405,6 +407,9 @@ def build(root):
     k = 0; sites.elephants(F, B); sites.ruin(F, B); sites.guard(F, B); sites.ferry(F, B); ex_ = next(x_ for x_ in range(440, 700, 2) if is_water(x_, 1700)); sites.port(F, B, ex_ + 4)
     for x_, z_, a_, b_ in ((-1080, -1330, 90, 74), (-1470, -1800, 94, 86), (925, 930, 80, 68), (500, 1700, 60, 56), (287, 1180, 34, 30), (467, 1140, 34, 30)): q = PX(x_, z_); res(q[0]-a_/2, q[1]-b_/2, q[0]+a_/2, q[1]+b_/2)
     for x_, z_, a_, b_ in masters.RES: q = PX(x_, z_); res(q[0]-a_/4, q[1]-b_/4, q[0]+a_/4, q[1]+b_/4)
+    sita_, sfolk_ = sita.build(root, ground)          # บ้านสีทา หมู่บ้านเริ่มต้น
+    for a_ in range(-108, 109, 3):
+        for b_ in range(int(sita.BANK), int(sita.BACK) + 14, 3): q = PX(*sita.world(a_, b_)); res(q[0]-1, q[1]-1, q[0]+1, q[1]+1)
     # ---- caves ----
     caves.build(F, DATA); BR = caves.BANG.rooms[2][0]; NR = caves.NAGA.rooms
     DATA['camps'].append(dict(kind='cave', name='โจรเฝ้าถ้ำ', pos=(BR[0], BR[2]), n=5, r=45)); DATA['camps'].append(dict(kind='naga', name='ทหารผีเฝ้าถ้ำนาคา', pos=(NR[1][0][0], NR[1][0][2]), n=4, r=26)); DATA['camps'].append(dict(kind='naga', name='ทหารผีเฝ้าถ้ำนาคา', pos=(NR[0][0][0], NR[0][0][2]), n=3, r=30))
@@ -430,9 +435,11 @@ def build(root):
     npc('herder', 'ควาญบุญมี', 'หัวหน้าหมู่บ้านเลี้ยงช้าง', *PX(-1048, -1352), -90, cloth=0x3D5F88)
     npc('port', 'เจ้าสัวเฮง', 'พ่อค้าท่าสำเภา', *PX(ex_-48, 1728), 90, y=.6, cloth=0x7B3F61)
     for id_, nm_, ti_, x_, z_, yw_, y_ in masters.build(F, B, ground, lambda x, z: 1.2): npc(id_, nm_, ti_, *PX(x_, z_), yw_, y=y_)      # อาจารย์ 8 คน
+    for id_, nm_, ti_, x_, z_, yw_, y_ in sita_: npc(id_, nm_, ti_, *PX(x_, z_), yw_, y=y_)
     DATA['herd'] = (-1080, -1330); cx_ = min(next(x_ for x_ in range(420, 700, 2) if is_water(x_, z_)) for z_ in range(1590, 1640, 6)) - 42; DATA['cartSpot'] = (cx_, 1612); print('  port cart', cx_, ex_)
     for _ in range(22): rnd.random()          # keeps later random placements where they were
     def folk(kind, px, py, yaw, cloth=0x8C2F2A, top=None, y=None, dz=0, dy=0, **kw): K.person(at('NPCs', px, py, yaw, y).at(0, dy, dz), 'Villager', folk=kind, cloth=cloth, top=top, **kw)
+    for kind, x_, z_, yw in sfolk_: folk(kind, *PX(x_, z_), yw, 0x5A3A22, 0xD9A441)
     for kind, px, py, yw in (('vendor1', 280, 616, 180), ('vendor2', 301, 616, 180), ('vendor3', 322, 616, 180), ('vendor4', 370, 616, 180), ('vendor1', 396, 616, 180), ('vendor2', 422, 616, 180), ('vendor3', 290.5, 712, 0), ('vendor4', 311.5, 712, 0), ('vendor2', 383, 712, 0)): folk(kind, px, py, yw, 0x2F6B5E, 0xD9A441, dz=1, dy=1.2)
     for kind, px, py, yw in (('farmer', 306, 653, -90), ('china', 308.6, 653, 90), ('cloth', 353, 560, 180), ('dancer', 353, 562.6, 0), ('sweep', 372, 652, 40), ('sweep', 440, 527, 180), ('novice', 532, 688, 200), ('novice', 534, 420, 90), ('boxer', 600, 528, -90), ('doctor', 602.6, 528, 90)): folk(kind, px, py, yw, 0x3D5F88, None if kind != 'novice' else 0xD9801F)
     for i, (x_, y_, yw) in enumerate(((334, 443, 180), (356, 443, 180), (485, 126, 0), (506, 126, 0), (118, 512, 90), (118, 529, 90), (640, 512, -90), (640, 529, -90))): K.person(at('NPCs', x_, y_, yw), 'Guard', cloth=0x7E1F1A, top=0xB3261E, hat='wide', hatc=0x7E1F1A, prop='spear', folk='g%d' % (16, 13, 15, 14)[i//2])
@@ -453,6 +460,7 @@ def build(root):
     # ---- herbs ----
     n = 0
     for x_, z_ in PLAN['herbs']:
+        if math.dist((x_, z_), (-186, -1816)) < 6: z_ -= 24          # เดิมอยู่กลางถนนเข้าบ้านสีทา
         DATA['herbs'].append((x_, z_)); o = Inst('Model', 'Herb_%d' % n, F['Herbs']).tag('Herb'); b = B(o, x_, ground(x_, z_), z_); r = b.ball(0, .9, 0, 1.2, 0x9BE35A, 'Neon', solid=False, name='Bud'); o.set('PrimaryPart', Raw('<Ref name="@">%s</Ref>' % r.id))
         for a in range(4): b.part(math.sin(a*1.57)*.8, .6, math.cos(a*1.57)*.8, .7, .2, 1.8, 0x3F8A3A, 'LeafyGrass', r=(-25, a*90, 0), solid=False)
         n += 1
@@ -499,7 +507,7 @@ def build(root):
         if k_ == 'takian': b = B(F['Nature'], x_ + 10, ground(x_ + 10, z_), z_); K.tree(b, 'bodhi', 1.2); b.box(0, 5, -4.6*.6, 5.6, 1.4, 5.2, 0xD94A6A, 'Fabric', solid=False, name='TakianCloth')
     # ---- map data ----
     sp = W((350, 706)); DATA['spawn'] = sp
-    DATA['labels'] = [(t, *W(q)) for t, q in (('พระราชวังหลวง', (362, 310)), ('วัดพระศรีสรรเพชญ์', (577, 340)), ('วัดมหาธาตุ', (541, 660)), ('ตลาดกลางเมือง', (365, 664)), ('ป้อมเพชร', (420, 1060)), ('หมู่บ้านญี่ปุ่น', (95, 1110)), ('หมู่บ้านฮอลันดา', (255, 1230)), ('หมู่บ้านโปรตุเกส', (455, 1285)), ('โบสถ์โปรตุเกส', (712, 1040)), ('สวนญี่ปุ่น', (50, 108)), ('เพนียดช้าง', (610, -30)), ('บ้านฝั่งเหนือ', (440, 10)), ('ถ้ำลพบุรี', (460, -400)), ('ถ้ำบางสะพาน', (-370, 1395)), ('ถ้ำนาคา', (930, 1345)), ('ผาเสือดำ', (735, -290)), ('ทัพหลวงพม่า', (-420, 650)), ('โบราณสถานร้าง', (870, 255)), ('ป่าช้า', (-125, 335)), ('ค่ายพม่า', (-262, 700)), ('ค่ายขเมร', (938, 60)), ('ค่ายลาว', (610, -240)), ('หมู่บ้านเลี้ยงช้าง', PX(-1080, -1330)), ('วัดร้างกลางป่า', PX(-1470, -1800)), ('ด่านทหาร', PX(925, 930)), ('ท่าสำเภา', PX(500, 1700)), ('แพข้ามฟาก', PX(380, 1160)), ('แม่น้ำลพบุรี', (300, 75)), ('แม่น้ำเจ้าพระยา', (75, 800)), ('แม่น้ำป่าสัก', (690, 800)))]
+    DATA['labels'] = [(t, *W(q)) for t, q in (('พระราชวังหลวง', (362, 310)), ('วัดพระศรีสรรเพชญ์', (577, 340)), ('วัดมหาธาตุ', (541, 660)), ('ตลาดกลางเมือง', (365, 664)), ('ป้อมเพชร', (420, 1060)), ('หมู่บ้านญี่ปุ่น', (95, 1110)), ('หมู่บ้านฮอลันดา', (255, 1230)), ('หมู่บ้านโปรตุเกส', (455, 1285)), ('โบสถ์โปรตุเกส', (712, 1040)), ('สวนญี่ปุ่น', (50, 108)), ('เพนียดช้าง', (610, -30)), ('บ้านฝั่งเหนือ', (440, 10)), ('ถ้ำลพบุรี', (460, -400)), ('ถ้ำบางสะพาน', (-370, 1395)), ('ถ้ำนาคา', (930, 1345)), ('ผาเสือดำ', (735, -290)), ('ทัพหลวงพม่า', (-420, 650)), ('โบราณสถานร้าง', (870, 255)), ('ป่าช้า', (-125, 335)), ('ค่ายพม่า', (-262, 700)), ('ค่ายขเมร', (938, 60)), ('ค่ายลาว', (610, -240)), ('บ้านสีทา', PX(*sita.C)), ('หมู่บ้านเลี้ยงช้าง', PX(-1080, -1330)), ('วัดร้างกลางป่า', PX(-1470, -1800)), ('ด่านทหาร', PX(925, 930)), ('ท่าสำเภา', PX(500, 1700)), ('แพข้ามฟาก', PX(380, 1160)), ('แม่น้ำลพบุรี', (300, 75)), ('แม่น้ำเจ้าพระยา', (75, 800)), ('แม่น้ำป่าสัก', (690, 800)))]
     for r, c_ in ((PALACE, 'palace'), (WAT, 'temple'), (MAHATHAT, 'temple'), (PLAZA, 'plaza')): a, b_ = W(r[:2]), W(r[2:]); DATA['rects'].append((c_, a[0], a[1], b_[0]-a[0], b_[1]-a[1]))
     for y_, a, b_, w in ROAD_H: DATA['lines'].append((*W((a, y_)), *W((b_, y_)), w*2))
     for x_, a, b_, w in ROAD_V: DATA['lines'].append((*W((x_, a)), *W((x_, b_)), w*2))

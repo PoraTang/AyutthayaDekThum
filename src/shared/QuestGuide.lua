@@ -113,6 +113,7 @@ function Q.target(q, active, items, from, night, empty)
 		for _, c in ipairs(Map.camps) do
 			if c.kind == q.target then t = { pos = Vector3.new(c.pos[1], 0, c.pos[2]), text = "ปราบ" .. G.enemies[q.target].name, enemy = q.target } end
 		end
+	elseif q.kind == "raid" then t = { pos = Vector3.new(Map[q.target].hall[1], 0, Map[q.target].hall[2]), text = "ป้องกันบ้านสีทา", enemy = "raid" }
 	elseif q.kind == "cannon" then t = { pos = nearest(cannons, from), text = "ขึ้นยิงปืนใหญ่" }
 	elseif q.kind == "ride" then t = { pos = nearest(elephants, from), text = "ขึ้นขี่ช้าง" }
 	elseif q.kind == "lead" then -- ตำแหน่งช้างที่หลงมาจากเซิร์ฟเวอร์ (LeadSpot) ถ้าขี่อยู่ให้พากลับคอก

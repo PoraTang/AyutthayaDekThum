@@ -228,6 +228,7 @@ def build(assets, root):
     """ใส่อาวุธทุกเล่มลงใน assets/Weapons"""
     f = Inst('Folder', 'Weapons', assets); n = {}
     import json; J = json.load(open(os.path.join(root, 'tools', 'foe_weapons.json')))      # อาวุธเฉพาะศัตรู สร้างจาก tools/foeart.py
+    J.update(json.load(open(os.path.join(root, 'tools', 'sita_weapons.json'))))      # สากของโจรเขาควาย สร้างจาก tools/sitaart.py
     for k, sets in J.items():
         g = Inst('Folder', k, f)
         for nm, L in sets.items():

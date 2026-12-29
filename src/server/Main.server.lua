@@ -27,6 +27,7 @@ local Party = require(script.Parent.Party)
 local War = require(script.Parent.WarGate)
 local Siege = require(script.Parent.Siege)
 local Duel = require(script.Parent.Duel)
+local Raid = require(script.Parent.Raid)
 local rng = Random.new()
 local DAY_MINUTES, NIGHT_MINUTES = 8, 4
 
@@ -164,6 +165,7 @@ local function onCharacter(plr, char)
 	Y.hook(plr, char, hum)
 	hum.Died:Connect(function() M.dismount(plr); C.release(plr) end)
 	P.push(plr)
+	Raid.place(plr, char)
 	Dress.character(plr, char)
 	War.character(plr)
 end
@@ -190,6 +192,6 @@ task.spawn(function()
 		end
 	end
 end)
-Party.start(); Daily.start()
+Party.start(); Daily.start(); Raid.start()
 Storm.run()
 Siege.run()

@@ -129,7 +129,7 @@ G.enemies = {
 
 -- อาวุธที่มีแต่ศัตรูถือ (model = ยืมรูปจากอาวุธอื่น, style = ชุดท่า)
 G.foeArms = {
-	foe_axe = { style = "pole", reach = 9.5 }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
+	foe_axe = { style = "pole", reach = 9.5 }, foe_pestle = { style = "pole", reach = 9.5 }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
 	foe_jade_sword = { fx = C(120, 255, 200) }, foe_bow = { style = "bow", fx = C(90, 240, 180) }, foe_pike = { model = "spear", reach = 8.5 }, foe_halberd = { model = "glaive", reach = 9 },
 }
 -- แบบย่อยของศัตรูแต่ละกลุ่ม: art = หน้าตาใน FoeArt, w = โอกาสออก (มากกว่า = บ่อยกว่า), hp damage money xp = คูณจากค่าของกลุ่ม
@@ -140,9 +140,17 @@ local function lead(t) for k, v in pairs(LEAD) do if t[k] == nil then t[k] = v e
 G.enemies.w_tiger = table.clone(G.enemies.boss_tiger); G.enemies.w_tiger.body, G.enemies.w_tiger.back, G.enemies.w_tiger.title, G.enemies.w_tiger.drops = "boss_tiger", nil, "หัวหน้าค่ายผาเสือดำ", { { "t_tiger", 0.5, 1 }, { "leather", 1, 2 } }
 -- นายกองหน้าในศึกพม่าบุกกรุง (Siege.lua)
 G.enemies.sg_lead = { name = "นายกองหน้าอังวะ", title = "ผู้นำทัพบุกกรุง", boss = true, level = 6, hp = 1900, damage = 17, speed = 16, money = 160, xp = 220, moves = { "swing", "slam", "charge", "spin" }, drops = { { "powder", 1, 3 }, { "iron", 1, 2 }, { "leather", 0.6, 2 } } }
+-- โจรบุกบ้านสีทา เควสแรก (Raid.lua): เลือดน้อย ตีเบา ให้มือใหม่ชนะได้
+G.enemies.sita_bandit = { name = "ลูกน้องโจรเขาควาย", hp = 40, damage = 6, speed = 17, money = 3, xp = 6, wind = 0.6, arms = { "machete" }, drops = {} }
+G.enemies.boss_buffalo = { name = "โจรเขาควาย", title = "หัวหน้าโจรปล้นหมู่บ้าน", boss = true, level = 1, hp = 420, damage = 9, speed = 15, money = 30, xp = 40, moves = { "swing", "slam", "charge" }, drops = {} }
 G.enemies.m_fist = { name = "ครูหมัดเหล็ก", hp = 100, damage = 10, speed = 0, money = 0, xp = 0, wind = 0.6, arms = { "fist" }, drops = {} } -- คู่ซ้อมในด่านต่อยบนเสา
 G.forms = {
 	sg_lead = { { art = "e3", name = "นายกองหน้าอังวะ", arm = "glaive", w = 1, scale = 1.45 } },
+	sita_bandit = {
+		{ art = "sb1", name = "ลูกน้องโจร", arm = "machete", w = 3 },
+		{ art = "sb2", name = "โจรขวาน", arm = "foe_axe", w = 1, hp = 1.4, damage = 1.2, speed = 0.92, scale = 1.06 },
+	},
+	boss_buffalo = { { art = "buffalo", name = "โจรเขาควาย", arm = "foe_pestle", w = 1, scale = 1.45 } },
 	m_fist = { { art = "m_fist", name = "ครูหมัดเหล็ก", w = 1 } },
 	burma = {
 		{ art = "e1", name = "พลดาบพม่า", arm = "iron_sword", w = 3 },
@@ -225,6 +233,9 @@ G.vehicles = {
 
 -- kind: talk = ไปหา NPC, collect = เก็บของมาส่ง, kill = กำจัด (target "ghost" = ผีทุกชนิด), cannon = ยิงเป้า, ride = ขี่สัตว์
 G.quests = {
+	-- เควสแรกของเกม: ผู้เล่นใหม่ได้เองไม่ต้องไปรับ (Raid.lua)
+	{ id = "sita_raid", npc = "bua", title = "โจรบุกบ้านสีทา", kind = "raid", target = "sita", count = 1,
+		offer = "โจรเขาควายพาพวกมาปล้นหมู่บ้านเราอีกแล้ว! คนหนุ่มออกไปนากันหมด หลานช่วยยายไล่มันไปทีเถิด", finish = "ขอบใจมากหลานเอ๊ย บ้านสีทารอดเพราะหลานแท้ ๆ เอาเงินนี่ไว้ใช้เดินทาง ออกประตูหมู่บ้านแล้วเดินตามถนนไป คนแถวถ้ำลพบุรีกับในกรุงก็กำลังเดือดร้อนอยู่เหมือนกัน", reward = { money = 60, xp = 110 } },
 	{ id = "rice", npc = "market", title = "ข้าวห่อถึงป้อมเพชร", kind = "talk", target = "fort", count = 1,
 		offer = "ทหารที่ป้อมเพชรยังไม่ได้กินข้าวกันเลย ช่วยเอาข้าวห่อไปให้ขุนศรปืนไฟที่ปลายเกาะทิศใต้หน่อยสิ", finish = "ข้าวห่อจากยายจันนี่เอง กำลังหิวพอดี ขอบใจมาก!", reward = { money = 40, xp = 50 } },
 	{ id = "blade", npc = "smith", title = "ดาบเล่มแรก", kind = "collect", items = { copper = 5 },
@@ -279,6 +290,7 @@ G.idle = {
 	market = "ผักสด ปลาสด เลือกดูก่อนได้จ้ะ ท่าเรืออยู่ริมประตูน้ำ", smith = "มีแร่เมื่อไหร่ก็มาใช้เตาข้าง ๆ ข้าได้", palace = "เขตพระราชฐาน สำรวมด้วย",
 	monk = "ทำดีไว้เถิดโยม", fort = "ปืนทุกกระบอกพร้อมยิงเสมอ", japan = "ดาบคือใจของผู้ถือ", dutch = "สินค้าจากบาตาเวียเพิ่งขึ้นท่า", portugal = "ระวังน้ำโลหะร้อน ๆ ด้วย",
 	priest = "ขอให้เดินทางปลอดภัย", lopburi = "ถ้ำอยู่ทางเหนือ เดินตามทางไป", bang = "ถ้ำอยู่ตีนเขาทางตะวันตกเฉียงใต้", mahout = "ช้างวิ่งชนโจรกระเด็นเลยนะ", north = "ลมแม่น้ำเย็นดีนะวันนี้",
+	bua = "อยู่บ้านสีทานี่ร่มเย็นดี เหนื่อยเมื่อไรก็กลับมาพักนะหลาน", seng = "ข้าชื่อเส็ง ตีเหล็กอยู่บ้านสีทามาทั้งชีวิต ตอนนี้เหล็กหมดเตาพอดี ไว้ข้าได้เหล็กมาเมื่อไรจะตีดาบดี ๆ ให้เอ็งสักเล่ม",
 	shaman = "เงากำลังมองเอ็งอยู่...", herder = "ช้างจำคนใจดีได้เสมอ", port = "ลมดีเมื่อไหร่ สำเภาก็เข้าท่าเมื่อนั้น",
 }
 -- เงินที่ได้แทน เมื่อรางวัลเควสเป็นอาวุธที่มีอยู่แล้ว

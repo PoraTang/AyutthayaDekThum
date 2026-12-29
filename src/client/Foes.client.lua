@@ -11,6 +11,8 @@ local Moves = require(Shared:WaitForChild("Moves"))
 local P = require(script.Parent:WaitForChild("Poses"))
 local Art = require(Shared:WaitForChild("FoeArt"))
 Art.m_fist = require(Shared:WaitForChild("MasterArt")).m_fist -- ครูหมัดเหล็กตอนสู้บนเสา
+do local S = require(Shared:WaitForChild("SitaArt")); Art.sb1, Art.sb2, Art.buffalo = S.sb1, S.sb2, S.buffalo end -- โจรบุกบ้านสีทา
+local BOSS = { sg_lead = true, boss_buffalo = true } -- บอสที่ใช้หุ่นแบบเดียวกับกองโจร
 local Parts = require(script.Parent:WaitForChild("FoeParts"))
 local Bodies = require(script.Parent:WaitForChild("Bodies"))
 local F = require(script.Parent:WaitForChild("Fighter"))
@@ -293,7 +295,7 @@ local function fall(u, dt)
 end
 
 ---------------- วนทำงาน ----------------
-local function fits(m) return look(m:GetAttribute("Form")) ~= nil and (not m:GetAttribute("Boss") or m:GetAttribute("Enemy") == "sg_lead") and not m:GetAttribute("OwnModel") end
+local function fits(m) return look(m:GetAttribute("Form")) ~= nil and (not m:GetAttribute("Boss") or BOSS[m:GetAttribute("Enemy")]) and not m:GetAttribute("OwnModel") end
 task.spawn(function()
 	local n = 0
 	while true do

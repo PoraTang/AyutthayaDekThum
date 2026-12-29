@@ -283,6 +283,10 @@ local function questLine(q)
 	end
 	local have = state.active[q.id]
 	if have >= q.count then return "ครบแล้ว " .. (q.deliver and "ไปหา" or "กลับไปหา") .. npcName[q.deliver or q.npc] end
+	if q.kind == "raid" then -- SitaRaid จาก Raid.lua: ชุดที่;ชุดทั้งหมด;เหลือ หรือ boss
+		local s = workspace:GetAttribute("SitaRaid"); if not s then return "ป้องกันบ้านสีทา" elseif s == "boss" then return "ล้มโจรเขาควาย" end
+		local w, all, n = s:match("(%d+);(%d+);(%d+)"); return "ปราบลูกน้องโจร ชุดที่ " .. w .. "/" .. all .. "  เหลือ " .. n .. " คน"
+	end
 	if q.kind == "lead" then return me:GetAttribute("LeadSpot") and "ตามหาช้างในป่า" or "ขี่ช้างกลับคอก" end
 	if q.kind == "haul" then return me:GetAttribute("Loaded") and "ขับเกวียนไปตลาดกลางเมือง" or "ขึ้นเกวียนที่ท่าสำเภา" end
 	local what = q.kind == "kill" and "ปราบ" .. (q.target == "ghost" and "ผี" or G.enemies[q.target].name) or q.kind == "cannon" and "ยิงแพเป้า" or "ขี่" .. (G.mounts[q.target] and G.mounts[q.target].name or ({ Elephant = "ช้าง", Buffalo = "ควาย" })[q.target] or "ม้า")
@@ -337,6 +341,8 @@ local function drawQuests()
 		entry("299", on and "หาเควสใหม่" or "หาเควสใกล้ ๆ", on and "กำลังพาไป" or "กดเพื่อให้พาไป", nil, on, nil, function() T.toggle("find") end)
 	end
 end
+
+workspace:GetAttributeChangedSignal("SitaRaid"):Connect(function() if state and state.active.sita_raid then drawQuests() end end)
 
 ---------------- ล่างกลาง: เลือด ความอึด ช่องอาวุธ ----------------
 local SLOTS = touch and 5 or 9

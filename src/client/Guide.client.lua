@@ -61,7 +61,7 @@ local function nearestEnemy(want, from)
 	local f = workspace:FindFirstChild("Enemies")
 	for _, m in ipairs(f and f:GetChildren() or {}) do
 		local kind, r, h = m:GetAttribute("Enemy"), m:FindFirstChild("HumanoidRootPart"), m:FindFirstChildOfClass("Humanoid")
-		if r and h and h.Health > 0 and (kind == want or (want == "ghost" and G.enemies[kind] and G.enemies[kind].ghost and not G.enemies[kind].boss)) then
+		if r and h and h.Health > 0 and (kind == want or want == "raid" and m:GetAttribute("Raid") or (want == "ghost" and G.enemies[kind] and G.enemies[kind].ghost and not G.enemies[kind].boss)) then
 			local d = (r.Position - from).Magnitude
 			if d < bd then best, bd = r.Position, d end
 		end
