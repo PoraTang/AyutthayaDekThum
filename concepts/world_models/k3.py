@@ -143,10 +143,10 @@ def label(d, x, y, t, f, fill):
     d.text((x, y), out, font=f, fill=fill)
 def _job(a):
     fn, kw, w, h, yaw, ss = a; m = fn(); kw = dict(kw); base = kw.pop('yaw', 35); return render(m, w, h, base if yaw is None else yaw, ss=ss, **kw), len(m)
-def sheet(L, name, one, title):
+def sheet(L, name, one, title, h=620):
     """L = [(ชื่อ, คำอธิบาย, ฟังก์ชัน, ค่ากล้อง)]   รันแบบ 'python x.py t 215' = ภาพทดสอบเล็กจากมุมอื่น"""
     from multiprocessing import Pool
-    test = len(sys.argv) > 1; yaw = float(sys.argv[2]) if len(sys.argv) > 2 else None; w, h = 760, 620; F = lambda s, b=0: ImageFont.truetype(r'C:\Windows\Fonts\%s.ttf' % ('LeelaUIb' if b else 'LeelawUI'), s)
+    test = len(sys.argv) > 1; yaw = float(sys.argv[2]) if len(sys.argv) > 2 else None; w = 760; F = lambda s, b=0: ImageFont.truetype(r'C:\Windows\Fonts\%s.ttf' % ('LeelaUIb' if b else 'LeelawUI'), s)
     with Pool(8) as p: out = p.map(_job, [(f, k, w, h, yaw, 1 if test else 2) for _, _, f, k in L], 1)
     S = Image.new('RGB', (w*4+50, (h+110)*-(-len(L)//4)+10), '#3a2415'); d = ImageDraw.Draw(S)
     for i, ((t, s, _, _), (im, c)) in enumerate(zip(L, out)):
