@@ -261,8 +261,9 @@ def _(h):
         s=h.pose(d.at(1,np.zeros(3)),d.B); d.at(1,s); h.face('Face_Neutral'); em.set(B.at(t)); cam(path(t,[(0,(-1,4.2,-63)),(6,(-1.6,6.4,-70))]),path(t,[(0,(0,14,0)),(6,(0,21,0))]),58,0,None)
     return go
 if __name__=='__main__':
-    n,mode=sys.argv[1],sys.argv[2]; f,dur,t0=S[n]; full=mode=='full'; h=init(*((720,1280,4) if full else (360,640,6))); h.wear(); 
+    n,mode=sys.argv[1],sys.argv[2]; f,dur,t0=S[n]; full=mode=='full'; h=init(*(tuple(map(int,os.environ.get('RES','720,1280,4').split(','))) if full else (360,640,6))); h.wear(); 
     cy=bpy.context.scene.cycles; cy.denoising_quality='BALANCED' if full else 'FAST'; cy.denoising_prefilter='FAST'
+    if 'GPU' in os.environ: cy.device='GPU'; cy.denoising_use_gpu=True; cy.denoising_prefilter='ACCURATE'
     go=f(h); N=int(round(dur*24)); out=f"{P}/pr/{'fr' if full else 'pv'}/{n}"; os.makedirs(out,exist_ok=True); t1=time.time(); bpy.context.scene.render.image_settings.file_format='JPEG'; bpy.context.scene.render.image_settings.quality=96
     if full:
         bpy.context.scene.render.use_persistent_data=False

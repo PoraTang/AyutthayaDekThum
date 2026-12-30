@@ -1,6 +1,6 @@
 import bpy, os, sys, math, json, random, numpy as np
 from mathutils import Matrix, Vector
-P=os.environ['P']; REPO='/home/user/AyutthayaDekThum'
+P=os.environ['P']; REPO=os.environ.get('REPO','/home/user/AyutthayaDekThum')
 C=np.array([[1,0,0],[0,0,-1],[0,1,0]],float)            # studs (y up, -z หน้า) -> Blender
 R180=np.diag([-1.,-1.,1.])
 def lin(h):
@@ -232,7 +232,7 @@ def cam(e,t,fov,roll=0,focus=None,fstop=2.):   # fov = แนวตั้งข�
     c.data.dof.use_dof=focus is not None; c.data.dof.focus_distance=focus or 10; c.data.dof.aperture_fstop=fstop/50; c.data.clip_end=4000; c.data.clip_start=.05
 def shake(t,k,s=0): return np.array([math.sin(t*23+s)*.5+math.sin(t*37+s*2)*.5,math.sin(t*29+1+s)*.5+math.sin(t*41+s)*.5,math.sin(t*19+2+s)])*k
 def init(W=720,H=1280,spp=16):
-    bpy.ops.wm.open_mainfile(filepath="/root/.claude/uploads/d8c4fa4c-fe9a-508e-b038-9b3210942fd3/9791bd4d-VerseModel.blend",use_scripts=False); sc=bpy.context.scene
+    bpy.ops.wm.open_mainfile(filepath=os.environ.get("HERO","/root/.claude/uploads/d8c4fa4c-fe9a-508e-b038-9b3210942fd3/9791bd4d-VerseModel.blend"),use_scripts=False); sc=bpy.context.scene
     for o in list(bpy.data.objects):
         if o.type=='LIGHT' or o.name=='Floor': bpy.data.objects.remove(o)
     mkfog(); partmat('part'); partmat('set',.8,.35,1.2,.28); leafmat('leaf',0); hm=set(m for o in bpy.data.objects if o.type=='MESH' for m in o.data.materials if m)
