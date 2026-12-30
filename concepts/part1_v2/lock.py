@@ -26,7 +26,10 @@ class L:
     def strand(s, C, w, tone=2, hump=.34, root=.45, peak=.5, seg=None, wrap=.70, N=None, soft=.5, taper=1.):
         """กวาดหน้าตัดรูปเลนส์ไปตามเส้นโค้ง C ขอบโอบตามหัว ปลายเรียว"""
         C = np.asarray(C, float); seg = seg or s.seg; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; f = CubicSpline(d/d[-1], C)
-        D = f(np.linspace(0, 1, 90)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; T = l[-1]; t = 1-(1-np.linspace(0, 1, seg+1))**1.12; P = f(np.interp(t*T, l, np.linspace(0, 1, 90)))
+        D = f(np.linspace(0, 1, 90)); lo = D[:, 1] < -.5
+        if lo.any():
+            q = 1 if D[lo, 2].mean() > 0 else -1; k = sm((-.32-D[:, 1])/.30); z = np.maximum(D[:, 2]*q, .54+.10*np.clip(D[:, 2]*q/.5, 0, 1)); D[:, 2] = D[:, 2]*(1-k)+q*z*k; f = CubicSpline(np.linspace(0, 1, 90), D)
+        l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(D, axis=0), axis=1))]; T = l[-1]; t = 1-(1-np.linspace(0, 1, seg+1))**1.12; P = f(np.interp(t*T, l, np.linspace(0, 1, 90)))
         g = unit(np.gradient(P, axis=0)); R = unit(np.c_[P[:, 0], np.clip(P[:, 1]-.05, 0, 1)*1.05, P[:, 2]]) if N is None else N(P); O = unit(R-(R*g).sum(1)[:, None]*g); S = np.cross(g, O)
         q = np.clip((t-peak)/(1-peak), 0, 1); W = w/2*np.where(t < peak, root+(1-root)*np.sin(np.minimum(1, t/peak)*pi/2), np.maximum(.015, np.cos(q*pi/2)**(.8*taper)))
         x = np.array([-1, -.62, 0, .62, 1, 0]); h = np.array([0, .66, 1, .66, 0, -.25]); m = len(x)
@@ -88,10 +91,12 @@ def pull(h, p0, to, w=.27, tone=2, lift=.05, mid=None, seg=10, taper=.45, wrap=.
         x = (1-t)**2*p0+2*t*(1-t)*m+t*t*to; q, _ = hull(x, .03+lift*math.sin(pi*t)); z = float(sm((t-.72)/.28)); P.append(q*(1-z)+to*z)
     h.strand(P, w*1.1, tone, root=root, peak=.36, taper=taper, seg=seg, wrap=wrap, N=lambda P: np.array([hull(c)[1] for c in P]))
 def comb(h, to, n=18, y=lens(.47, .0, -.38), w=.29, tone=2, a0=0, a1=360, lift=.05):
+    n = int(n*1.3); w = w*.84
     for i in range(n):
         a = a0+(a1-a0)*(i+.5)/n; A = math.radians(a); p0 = np.array([.66*math.sin(A), y(a)-(.05 if math.cos(A) < .5 else .0)+h.u(-.05, .03)*(math.cos(A) < .5), -.66*math.cos(A)]); to_ = np.array(to, float); m = (p0+to_)/2; m[1] = max(m[1], min(.75, (p0[1]+to_[1])/2+.25)) if to_[1] > .3 else m[1]; m = m if np.hypot(m[0], m[2]) > .12 or to_[1] > .6 else np.array([p0[0]*1.2, .7, 0]); pull(h, p0, to, w, tone if i % 2 else max(1, tone-1)+1, lift*h.u(.7, 1.25), m)
 def slickb(h, y0=lens(.49, .22, .22), end=-.30, n=13, w=.31, lift=.05, hgt=.0, tone=3, spread=62, top=1.):
     """เสยหลัง: จากแนวหน้าผาก ข้ามหัว ไปท้ายทอย"""
+    n = int(n*1.3); w = w*.84
     for L_, (m, e, tn, l) in enumerate(((n-2, end, tone-1, lift*.4), (n, end+.18, tone, lift))):
         for i in range(m):
             u = -1+2*(i+.5)/m+h.u(-.04, .04); v = abs(u); q = 1 if u > 0 else -1; A = math.radians(u*82); B = math.radians(q*(180-spread*v)); p0 = np.array([.66*math.sin(A), y0(u*82), -.66*math.cos(A)]); p1 = np.array([.66*math.sin(B), e+h.u(-.06, .06)-.05*v, -.66*math.cos(B)]); mid = np.array([u*1.0, 1.35*(1-v**1.6)+.25, .05]); P = []
@@ -209,6 +214,9 @@ def s21(h): short(h, (-.22, .14, -.62, -.4), lens(.16, .04, -.2), lens(.24, .14,
 def s22(h): short(h, (-.1, .22, -.3, .1), lens(.24, .16, .1), lens(.32, .26, .2), lens(.42, .38, .34), w=.28, flick=.08, up=.03, dy=.07, n=(15, 14, 13)); bangs(h, [(-46, -36, .20), (-30, -20, .28), (-14, -4, .21), (2, 12, .29), (18, 28, .21), (34, 44, .28), (50, 58, .18)], .25, vol=.11, flick=.09, up=.05, hook=8); bangs(h, [(-24, -12, .38), (0, 12, .37), (22, 34, .38)], .25, vol=.12, top=.2, flick=.09, up=.05)
 def up(h, hgt, y1=0, n=8, w=.25, lean=.0, back=.70, fmax=108):
     """เสยตั้งไปหลัง ไล่แนบกะโหลก ปลายแตกช่อ"""
+    n = n+3; w = w*.80
+    for x in np.linspace(-.46, .46, 7):      # ชั้นรอง กันเห็นทะลุ
+        v = abs(x)/.5; h.strand([hull((x, .70*math.cos(math.radians(f)), .70*math.sin(math.radians(f))), .01+.70*hgt*(1-.40*v*v)*math.exp(-((f+22)/34)**2)*min(1, .3+k*.35))[0] for k, f in enumerate(range(-56, 60, 14))], .30, 1, root=.8, peak=.4, taper=.5, N=lambda P: np.array([hull(c)[1] for c in P]))
     for j in range(6):
         for x in np.linspace(-.50, .50, n-(j % 2)):
             x += h.u(-.035, .035); v = min(1, abs(x)/.5); f0 = -56+17*j; f1 = min(fmax+h.u(-9, 6), f0+back*h.u(100, 135)); g = hgt*h.u(.80, 1.2)*(1-.40*v*v); lx = lean+h.u(-.05, .09); P = []
@@ -292,17 +300,21 @@ def o14(h):     # เปียยาว
 def o15(h):     # ผมยุ่ง
     h.cap(lens(.50, .0, -.36)); body(h, lens(.02, -.14, -.36), lens(.14, .04, -.08), lens(.28, .22, .18), vol=.14, w=.30, flick=.13, up=.07, dy=.12, n=(14, 14, 12), hook=16); bangs(h, [(-50, -42, .06), (-33, -44, .18), (-17, -6, .10), (0, -10, .22), (16, 28, .10), (32, 24, .20), (50, 60, .05)], .25, vol=.12, flick=.10, up=.05, hook=8); [h.lock((0, 0), a, a+14, .52, .20, vol=.10, top=.26, flick=.05, up=.05, fork=1) for a in range(0, 360, 60)]
 def o16(h): h.cap(lens(.50, -.05, -.40), tone=1); curls(h, lens(.1, -.20, -.36), lens(.25, .0, -.10), lens(.40, .30, .24), (.28, .20, .27, .19, .27, .20, .28), vol=.20, w=.185, amp=.065, turns=2.2)      # ผมหยิก
-def spike(h, p, d, l, w, tone=3, bend=0.): p, d = np.array(p, float), unit(np.array(d, float)); q = hull(p)[0]; h.strand([q-d*.04, q+d*l*.35, q+d*l*.72+np.array([0, .02, bend*.4]), q+d*l+np.array([0, .03, bend])], w, tone, root=.95, peak=.22, taper=1.1, seg=9, hump=.5, wrap=2., N=lambda P, d=d: np.tile(unit(np.array([d[0]*.6, .25, -1. if p[2] < .15 else 1.])), (len(P), 1)))
+def spike(h, p, d, l, w, tone=3, bend=0., tp=1.1): p, d = np.array(p, float), unit(np.array(d, float)); q = hull(p)[0]; h.strand([q-d*.04, q+d*l*.35, q+d*l*.72+np.array([0, .02, bend*.4]), q+d*l+np.array([0, .03, bend])], w, tone, root=.95, peak=.22 if tp < 1.5 else .06, taper=tp, seg=9, hump=.5, wrap=2., N=lambda P, d=d: np.tile(unit(np.array([d[0]*.6, .25, -1. if p[2] < .15 else 1.])), (len(P), 1)))
 def o17(h):     # ตั้งแหลม
-    h.cap(lens(.49, .0, -.36)); short_side(h, 58, 302, 22, .40, lens(.05, -.08, -.40), .25, 2, .05); short_side(h, 46, 314, 22, .62, .10, .25, 3, .08)
-    for z, n, l in ((-.46, 6, .36), (-.27, 6, .42), (-.05, 6, .42), (.18, 6, .38), (.40, 5, .32)):
-        for x in np.linspace(-.46, .46, n): x += h.u(-.03, .03); spike(h, (x, .69, z), (x*.75+h.u(-.12, .12), 1, z*.55-.12), l*h.u(.85, 1.15), .25, h.r.choice((2, 3, 3)), .05)
+    h.cap(lens(.50, .0, -.36)); short_side(h, 56, 304, 22, .42, lens(.05, -.10, -.42), .25, 2, .06); short_side(h, 48, 312, 20, .60, lens(.24, .14, -.08), .27, 3, .12)
+    for e, n, l, w in ((66, 24, .34, .22), (50, 20, .44, .23), (33, 15, .52, .24), (16, 9, .56, .24), (2, 4, .56, .24)):
+        E = math.radians(e)
+        for i in range(n):
+            a = 2*pi*(i+.5*(e in (50, 16)))/n+h.u(-.10, .10); d = np.array([math.sin(E)*math.sin(a), math.cos(E), -math.sin(E)*math.cos(a)]); f = max(0, math.cos(a))
+            spike(h, d*.7, (d[0]*.85+h.u(-.10, .10), .62+.55*d[1]+.45*f, d[2]*(.85-.55*f)+.10), l*h.u(.75, 1.18), w*h.u(.85, 1.15), 3 if i % 3 else 2, .13, 1.9)
 def o18(h): h.fade = (.08, .28, -.12, .10); h.cap(lens(.49, .38, .32), tone=1); up(h, .18, lean=.05, w=.26, back=.85, fmax=80)      # ไถข้าง
 def o19(h):     # หงอนไก่
-    h.fade = (.06, .40, -.10, .20); h.cap(lens(.50, .46, .42), r=.634, tone=1)
-    for i in range(12):
-        b = math.radians(-58+i*13); d = np.array([0, math.cos(b), math.sin(b)])
-        for x in (-.09, .0, .09): spike(h, (x, .70*d[1]+.02, .70*d[2]), (x*1.0+h.u(-.05, .05), d[1]+.15, d[2]+.35), (.46-.012*abs(i-5)**1.5)*h.u(.88, 1.1)*(1 if x == 0 else .85), .21, 3 if x == 0 else 2, .10)
+    h.fade = (.06, .40, -.20, .10); h.cap(lens(.50, .37, .30), r=.668, top=.672, tone=1)
+    for x in (-.16, -.05, .06, .17): h.strand([hull((x*(1+g), y, .66))[0]+np.array([0, 0, o]) for y, o, g in ((.42, .0, 0), (.2, .05, .1), (-.02, .05, .1), (-.22+abs(x)*.6, .04, -.1))], .22, 2, root=.7)
+    for i in range(11):
+        b = math.radians(-60+i*13); d = np.array([0, math.cos(b), math.sin(b)])
+        for x in (-.09, .0, .09): spike(h, (x, .70*d[1]+.02, .70*d[2]), (x*1.0+h.u(-.05, .05), d[1]+.25-.25*(i > 7), d[2]+.30), (.48-.013*abs(i-4)**1.6)*h.u(.88, 1.1)*(1 if x == 0 else .85), .22, 3 if x == 0 else 2, .13, 1.7)
 def o20(h):     # ทรงกะลา
     h.fade = (-.24, .02, -.40, -.12); h.cap(lens(.47, .16, .10), tone=1); body(h, lens(.10, .06, .02), lens(.12, .09, .06), lens(.20, .18, .16), vol=.13, w=.40, flick=.0, up=.0, dy=.015, hook=3, curl=.04, n=(16, 13, 10)); bangs(h, [(a, a, .12+.0006*abs(a)) for a in range(-54, 55, 18)], .33, vol=.12, flick=.0, curl=.01, fork=1); bangs(h, [(-27, -27, .20), (-9, -9, .21), (9, 9, .21), (27, 27, .20)], .33, vol=.14, top=.19, flick=.0, fork=1)
 def o23(h): short_side(h, 70, 290, 24, .18, lens(0, -.20, -.40), .26, 1, .04); short_side(h, 72, 288, 22, .32, lens(0, -.08, -.24), .25, 2, .06); short_side(h, 78, 282, 18, .38, lens(0, .08, -.02), .23, 3, .08)      # หัวล้านกลาง
