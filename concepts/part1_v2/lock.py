@@ -114,9 +114,6 @@ def s10(h):     # ลอนยาวแสกข้าง
 def d1(h):      # ซอยยุ่งนักรบ
     h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.28, -.52), lens(.0, -.1, -.22), lens(.18, .12, .1), vol=.13, w=.35, flick=.19, up=.08, tw=10, n=(15, 13, 11), dy=.1)
     bangs(h, [(-48, -40, -.14), (-32, -22, .0), (-16, -4, .06), (0, 14, -.04), (16, 32, .06), (34, 46, -.06), (52, 62, -.16)], .23, root=(-.08, 0), vol=.10, flick=.06, sway=8); bangs(h, [(-22, -12, .2), (4, 22, .19), (24, 42, .2)], .22, root=(-.08, 0), vol=.12, top=.2, flick=.06, sway=8); h.ahoge(-.03, .05, .2, 1)
-def d3(h):      # ปัดข้างปิดตา
-    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.3, -.52), lens(.0, -.14, -.26), lens(.2, .04, .04), vol=.12, w=.38, flick=.08, up=.03)
-    bangs(h, [(58, 66, -.34), (44, 56, -.24), (28, 46, -.14), (10, 36, -.05), (-8, 24, .05), (-24, 8, .15), (-40, -8, .25)], .31, root=(-.22, -.12), vol=.13, sway=7, flick=.06); bangs(h, [(-60, -68, -.22), (-50, -58, .02), (-40, -52, .2)], .27, root=(-.24, -.08), vol=.1, flick=.06)
 def s11(h):     # หางม้าสูงฟู
     h.cap(lens(.50, -.05, -.42), tone=1); to = (0, .74, .40); comb(h, to, 20); tail(h, [(0, .72, .40), (.02, 1.0, .64), (.05, .74, 1.0), (.16, .1, 1.12), (-.06, -.55, .96), (.02, -1.05, 1.02), (.26, -1.35, 1.24)], .27, wave=.05, w=.27)
     h.acc += [['e', .0+.09*math.cos(i*pi/4), .80+.10*math.sin(i*pi/4), .47-.06*math.sin(i*pi/4), .13, .13, .13, 'C8352B', 0, 0, 0] for i in range(8)]
@@ -126,9 +123,129 @@ def s11(h):     # หางม้าสูงฟู
 def d2(h):      # แสกกลางพริ้ว
     h.cap(lens(.50, -.05, -.42)); body(h, lens(-.2, -.36, -.62), lens(-.05, -.2, -.36), lens(.15, .0, -.04), vol=.13, w=.40, flick=.10, up=.03)
     for q in (-1, 1): bangs(h, [(q*64, q*72, -.36), (q*50, q*64, -.26), (q*34, q*56, -.14), (q*16, q*46, -.02), (q*1, q*36, .16)], .33, root=(0, -.16), vol=.14, sway=-q*6, flick=.10, hook=q*12)
-REC = {11: s11, 102: d2, 1: s1, 3: s3, 7: s7, 10: s10, 101: d1, 103: d3}
+def bun(h, C, R, n=9, tone=3, tilt=0.):
+    """มวย: ช่อผมพันเป็นเกลียวรอบก้อน"""
+    C = np.array(C, float); N = lambda P: unit(P-C)
+    for i in range(n):
+        a = 2*pi*i/n; t = np.linspace(.12, .97, 8); e = -pi/2+pi*t; b = a+1.7*t; P = np.stack([np.cos(e)*np.sin(b), .92*np.sin(e), -np.cos(e)*np.cos(b)], 1)*R*(1+.05*(i % 2)); h.strand(P+C, R*1.15, tone, root=.35, peak=.5, seg=9, N=N, wrap=R, hump=.42, taper=.6, soft=.45)
+def braid(h, C, R=.135, w=.27, turns=2.6, tone=3):
+    """เปียสามเส้น"""
+    f = CubicSpline(np.linspace(0, 1, len(C)), np.asarray(C, float)); t = np.linspace(0, 1, 34); Q = f(t); T = unit(np.gradient(Q, axis=0)); X = unit(np.cross(T, [0, 0, 1.])); Y = np.cross(T, X); g = f(np.linspace(0, 1, 80)); N = lambda P: unit(P-g[((P[:, None]-g[None])**2).sum(-1).argmin(1)])
+    for k in range(3): th = 2*pi*(turns*t+k/3); s = (1-.35*t)[:, None]; h.strand(Q+(X*(R*np.sin(th))[:, None]+Y*(R*.55*np.sin(2*th))[:, None])*s, w, tone, root=.8, peak=.3, seg=30, N=N, wrap=.14, taper=.35, hump=.5)
+    for i in range(5): a = 2*pi*i/5; e = Q[-1]; h.strand([e, e+[.05*math.cos(a), -.09, .05*math.sin(a)], e+[.04*math.cos(a), -.2, .04*math.sin(a)], e+[.01*math.cos(a), -.32, .01*math.sin(a)]], .11, tone, seg=7, N=lambda P, a=a: np.tile([math.cos(a), 0, math.sin(a)], (len(P), 1)))
+FR = [(-52, -54, -.10), (-34, -36, .04), (-18, -18, .12), (-3, 0, .07), (12, 16, .13), (30, 34, .04), (48, 54, -.10)]      # หน้าม้าซอย
+FL = [(-52, -54, -.02), (-35, -36, .07), (-18, -18, .11), (0, 0, .12), (18, 18, .11), (35, 36, .07), (52, 54, -.02)]      # หน้าม้าตรง
+def longh(h, y=-1.75, wave=.04, w=.43, tone=2, y1=-1.35):
+    h.ring(92, 268, 9, lens(0, -1.0, y1), w+.02, tone=max(1, tone-1), fork=1, vol=.07, top=.07, flick=.06, wave=wave*.9, seg=13, dy=.1); h.ring(98, 262, 8, lens(0, -1.1, y), w, tone=tone, fork=1, vol=.12, top=.09, flick=.11, wave=wave, seg=14, dy=.1)
+def sides(h, y, a=50, w=.21, wave=.05, vol=.12, root=(0, 0), hook=0):
+    for q in (-1, 1): h.lock(root, q*a, q*(a-3), y, w, vol=vol, flick=.05, tone=2, wave=wave, hook=q*hook, seg=15)
+def curtain(h, ys=(-.20, -.12, -.02, .10, .24), w=.30, vol=.12, flick=.07):
+    A = ((62, 74), (46, 62), (30, 50), (14, 38), (1, 30))
+    for q in (-1, 1): bangs(h, [(q*a, q*b, y) for (a, b), y in zip(A, ys)], w, root=(0, -.16), vol=vol, sway=-q*7, flick=flick)
+def sweepb(h, q=1, ys=(-.42, -.30, -.18, -.08, .03, .14), root=.26, w=.33, vol=.13, flick=.06, far=1.):
+    """ปัดข้าง: ออกจากรอยแสกฝั่งหนึ่ง พาดหน้าผากไปอีกฝั่ง ปิดตา"""
+    A = ((52, 62), (36, 50), (20, 38), (4, 26), (-12, 12), (-28, -4)); bangs(h, [(q*a, q*b*far, y) for (a, b), y in zip(A, ys)], w, root=(-q*root, -.14), vol=vol, sway=q*7, flick=flick)
+    bangs(h, [(-q*62, -q*68, -.24), (-q*52, -q*58, -.02), (-q*42, -q*52, .18)], .28, root=(-q*root, -.10), vol=vol*.8, flick=flick)
+def s2(h):      # วูล์ฟคัต
+    h.cap(lens(.50, -.05, -.45)); h.ring(100, 260, 9, lens(0, -.9, -1.2), .36, tone=1, fork=1, vol=.05, top=.06, flick=.09, seg=12, dy=.1); body(h, lens(-.1, -.34, -.55), lens(.05, -.12, -.25), lens(.2, .1, .06), vol=.13, w=.34, flick=.15, up=.06); bangs(h, FR, .25, flick=.06, sway=6, hook=5)
+def s4(h):      # ซอยสั้นฟู
+    h.cap(lens(.50, .0, -.32)); body(h, lens(.05, -.12, -.33), lens(.15, .03, -.08), lens(.28, .2, .16), vol=.11, w=.32, flick=.13, up=.06); bangs(h, [(a, b, y+.12) for a, b, y in FR], .25, vol=.10, flick=.07, up=.02, sway=5); bangs(h, [(-24, -26, .27), (6, 12, .26), (28, 40, .28)], .23, vol=.12, top=.19, flick=.07); h.ahoge(0, .04, .2, 1)
+def s5(h):      # แสกม่านเกาหลี
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.12, -.28, -.48), lens(.0, -.14, -.26), lens(.18, .04, .0), vol=.12, w=.40, flick=.05, up=.01, hook=7); curtain(h, (-.26, -.16, -.04, .08, .23), .34, .13, .10)
+def s6(h):      # ทรงเห็ดหน้าม้า
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.02, -.2, -.36), lens(.05, -.08, -.18), lens(.14, .06, .02), vol=.14, w=.42, flick=.0, up=.0, dy=.03, hook=5, curl=.06); bangs(h, FL, .33, vol=.13, curl=.02, flick=.0, hook=4, fork=1); bangs(h, [(-26, -26, .16), (-8, -8, .19), (10, 10, .19), (28, 28, .16)], .33, vol=.15, top=.19, flick=.0, fork=1); h.ahoge(0, .04, .2, 1)
+def s8(h):      # ยาวตรงหน้าม้า
+    h.cap(lens(.50, -.1, -.5)); longh(h, -1.85, .012, .42, 2, -1.5); body(h, lens(-.5, -.8, -1.2), lens(-.15, -.45, -.75), lens(.05, -.05, -.12), vol=.10, w=.40, flick=.04, up=.0, n=(8, 10, 9), hook=4, dy=.05, seg=11); sides(h, -1.1, 52, .25, .015, .10); bangs(h, FL, .29, vol=.09, flick=.01, hook=3, fork=1); bangs(h, [(-24, -24, .17), (-6, -6, .18), (10, 10, .18), (27, 27, .17)], .28, vol=.105, top=.18, flick=.01, fork=1)
+def twin(h, wave=.09):
+    h.cap(lens(.50, -.05, -.42), tone=1)
+    for q in (-1, 1):
+        to = np.array([q*.60, .46, .12]); line = [(0, .67, -.42), (0, .69, -.24), (0, .70, -.06), (0, .69, .14), (0, .67, .34), (0, .60, .52), (0, .44, .64), (0, .26, .665), (0, .08, .665), (0, -.10, .665), (0, -.28, .665)]+[(q*.655*math.sin(b), -.30+.06*k, .655*math.cos(b)) for k, b in enumerate((.35, .7, 1.05))]
+        for c in line:
+            c = np.array(c); c[0] -= q*.06; P = []
+            for t in np.linspace(0, 1, 9):
+                x = c*(1-t)+to*t; r = math.hypot(x[0], x[2]); k = max(0., x[1]-.40)/.30; lim = .68*max(.02, 1-min(1, k)**2.6)**.4; m = math.sin(pi*t)
+                if x[1] > .52 and r < .56: x[1] = max(x[1], .69-.35*max(0, r-.42))+.05*m
+                else: x[[0, 2]] *= max(1, (lim+.05*m)/max(r, .05))
+                P.append(x)
+            h.strand(P, .25, 2, root=.9, peak=.4, taper=.45, seg=10)
+        tail(h, [(q*.60, .46, .12), (q*.86, .66, .14), (q*1.06, .30, .12), (q*.98, -.35, .06), (q*1.10, -.90, .0), (q*1.0, -1.30, -.06)], .22, n=9, w=.26, inner=4, wave=wave, seg=14)
+    bangs(h, FR, .26, root=(0, .05), vol=.09, top=.13, hook=6); sides(h, -.62, 57, .16, .05, .09)
+def s9(h):      # ทวินเทลลอน
+    twin(h); h.ahoge(0, .04, .2, 1)
+    for q in (-1, 1): h.acc += [['e', q*(.66+.02*math.cos(i*pi/4)), .52+.13*math.sin(i*pi/4), .13-.13*math.cos(i*pi/4), .10, .11, .11, 'F1E6CE', 0, 0, 0] for i in range(8)]
+def s12(h):     # บ๊อบปลายงอน
+    h.cap(lens(.50, -.1, -.5)); body(h, lens(-.35, -.48, -.62), lens(-.1, -.24, -.36), lens(.12, .02, -.04), vol=.13, w=.38, flick=.24, up=.12, dy=.05, hook=7); bangs(h, FR, .27, vol=.10, flick=.06, up=.02, sway=5, hook=6); sides(h, -.45, 55, .26, .0, .12)
+def s13(h): s2(h)
+def s14(h): h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.26, -.50), lens(.05, -.12, -.24), lens(.2, .08, .06)); curtain(h); bun(h, (0, .98, .12), .23)
+def s15(h):     # ยาวสไลซ์ มวยคู่
+    s7(h)
+    for q in (-1, 1): bun(h, (q*.40, .90, .12), .22, 6)
+def s16(h): twin(h, .07)
+def s17(h): s10(h)
+def s18(h): s4(h)
+def short(h, fade, under, mid, crown, **k):      # ข้างไถ บนยาว
+    h.fade = fade; h.cap(lens(.50, .30, .22), tone=1); body(h, under, mid, crown, **{**dict(vol=.09, w=.30, flick=.10, up=.04, n=(13, 12, 11), dy=.05), **k})
+def s19(h): short(h, (-.12, .2, -.5, -.1), lens(.12, .04, -.12), lens(.2, .14, .06), lens(.3, .26, .22), flick=.12); bangs(h, [(-52, -44, .02), (-34, -26, .12), (-17, -8, .04), (0, 10, .14), (17, 28, .04), (34, 44, .12), (52, 60, .0)], .26, vol=.10, flick=.07, sway=8, hook=6); bangs(h, [(-20, -10, .25), (8, 20, .24), (30, 42, .26)], .24, vol=.12, top=.2, flick=.07)
+def s20(h): short(h, (-.25, .1, -.42, -.08), lens(.22, .16, .06), lens(.3, .22, .14), lens(.36, .3, .26), vol=.12, w=.34, flick=.09); curtain(h, (.04, .08, .14, .22, .33), .31, .15, .09)
+def s21(h): short(h, (-.22, .14, -.62, -.4), lens(.16, .04, -.2), lens(.24, .14, .0), lens(.32, .26, .18), flick=.13); h.ring(122, 238, 8, -.72, .30, tone=2, fork=1, vol=.04, top=.06, flick=.12, up=.04, dy=.1); bangs(h, [(a, b, y+.12) for a, b, y in FR], .25, vol=.10, flick=.07, sway=5, hook=5)
+def s22(h): short(h, (-.1, .22, -.3, .1), lens(.24, .16, .1), lens(.32, .26, .2), lens(.42, .38, .34), w=.27, flick=.12, up=.07, dy=.07, n=(15, 14, 13)); bangs(h, [(-46, -36, .20), (-30, -20, .28), (-14, -4, .21), (2, 12, .29), (18, 28, .21), (34, 44, .28), (50, 58, .18)], .25, vol=.11, flick=.09, up=.05, hook=8); bangs(h, [(-24, -12, .38), (0, 12, .37), (22, 34, .38)], .25, vol=.12, top=.2, flick=.09, up=.05)
+def up(h, hgt, y1, n=6, w=.36, lean=.0):      # หน้าปัดเสยขึ้นไปหลัง ปลายแตกช่อ
+    for j in range(4):
+        for x in np.linspace(-.48, .48, n+1-(j % 2)):
+            x += h.u(-.03, .03); z = -.61+.15*j; g = hgt*h.u(.86, 1.12)*(1-.10*j)*(1-.35*x*x/.23); l = h.u(.62, .95); lx = lean+h.u(-.05, .09)
+            P = [(x*.94, .43+.09*j, z), (x*1.05, .62+g*.40, z-.09+.05*j), (x*1.10+lx*.3, .70+g*.95, z+.04), (x*1.10+lx*.7, .72+g*.98, z+.30*l+.08), (x*1.05+lx*1.3, .72+g*.45, z+.78*l)]; N = lambda P: unit(np.c_[P[:, 0]*.6, np.clip(P[:, 1]-.42, .03, 1)*2.2, np.minimum(P[:, 2]+.25, .3)])
+            h.strand(P, w, 3 if j else 2, root=.6, peak=.42, seg=11, hump=.26, wrap=.8, N=N); Q = [np.array(c)+[(.10 if x < 0 else -.02)+.05*i, .015, .02*i] for i, c in enumerate(P)]; h.strand(Q, w*.5, 3, root=.4, seg=9, hump=.3, wrap=.8, N=N) if j % 2 == 0 else None
+def s23(h): short(h, (-.02, .24, -.5, -.02), lens(.3, .14, -.05), lens(.34, .24, .1), lens(.44, .36, .28), vol=.08, flick=.08, face=74); up(h, .26, 0, lean=.10)
+def s24(h): short(h, (.0, .3, -.12, .22), lens(.32, .26, .2), lens(.4, .34, .3), lens(.46, .44, .42), w=.27, flick=.11, up=.08, dy=.06, n=(15, 14, 13)); bangs(h, [(-48, -42, .30), (-32, -28, .37), (-16, -12, .31), (0, 4, .38), (16, 20, .31), (32, 36, .37), (48, 54, .30)], .25, vol=.11, flick=.11, up=.08, hook=6)
+def s25(h): short(h, (-.12, .28, -.3, .16), lens(.36, .3, .2), lens(.42, .36, .3), lens(.48, .44, .4), vol=.05, w=.27, flick=.05, up=.03, dy=.04, n=(15, 14, 13)); bangs(h, [(-48, -44, .38), (-32, -29, .41), (-16, -14, .42), (0, 2, .43), (16, 18, .42), (32, 34, .41), (48, 52, .38)], .25, vol=.055, top=.13, flick=.05, up=.03, hook=5, fork=1)
+def s26(h): s24(h)
+def s27(h):     # ฟูแสกกลางปลายสะบัด
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.26, -.48), lens(.04, -.12, -.22), lens(.2, .1, .08), vol=.14, flick=.18, up=.10, dy=.09); curtain(h, (-.12, -.04, .04, .14, .26), .29, .14, .17); h.ahoge(0, .04, .24, 1); h.ahoge(-.02, .05, .2, -1)
+def s28(h):     # ฟูซอยหน้าม้า
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.28, -.50), lens(.03, -.12, -.24), lens(.2, .1, .06), vol=.14, w=.33, flick=.13, up=.05, dy=.09); bangs(h, [(-52, -54, -.18), (-38, -39, -.02), (-25, -25, .08), (-12, -12, .0), (1, 2, .09), (14, 16, .0), (27, 29, .08), (40, 43, -.02), (54, 58, -.18)], .23, vol=.11, flick=.05, sway=5, hook=5); h.ahoge(0, .04, .24, 1); h.ahoge(-.02, .05, .2, -1)
+def s29(h):     # ฟูปัดข้างหน้าม้วน
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.28, -.50), lens(.03, -.12, -.24), lens(.2, .08, .06), vol=.14, w=.35, flick=.14, up=.05, dy=.08); sweepb(h, -1, (-.26, -.16, -.06, .02, .1, .2), vol=.15, flick=.10); h.ahoge(0, .04, .22, 1)
+def s30(h):     # ฟูกลมปอยหยิก
+    h.cap(lens(.50, -.05, -.38)); body(h, lens(-.1, -.26, -.46), lens(.03, -.1, -.22), lens(.2, .1, .06), vol=.15, w=.32, flick=.12, up=.08, dy=.09, hook=24)
+    for i, (a, y) in enumerate(((-54, -.12), (-36, .06), (-19, -.02), (-2, .08), (15, -.02), (32, .06), (52, -.12))): q = (-1, 1)[i % 2]; h.lock((0, -.02), a, a, y, .25, vol=.12, top=.17, flick=.08, up=.05, tone=3, hook=q*26, sway=-q*10)
+    bangs(h, [(-26, -28, .22), (-6, -4, .24), (14, 18, .23), (32, 38, .22)], .25, vol=.14, top=.2, flick=.08, hook=-16); h.ahoge(0, .04, .24, 1); h.ahoge(-.02, .05, .2, -1)
+def d3(h):      # ปัดข้างปิดตา
+    h.cap(lens(.50, -.05, -.42)); body(h, lens(-.1, -.3, -.56), lens(.0, -.16, -.30), lens(.2, .04, .02), vol=.12, w=.38, flick=.07, up=.02, hook=8); sweepb(h, -1, flick=.05)
+def d4(h):      # วูล์ฟคัตท้ายยาว
+    h.cap(lens(.50, -.05, -.5)); h.ring(104, 256, 10, lens(0, -.9, -1.35), .35, tone=1, fork=1, vol=.05, top=.06, flick=.10, seg=13, dy=.12); body(h, lens(-.1, -.32, -.62), lens(.04, -.1, -.24), lens(.2, .14, .1), vol=.14, w=.34, flick=.20, up=.08, dy=.1); bangs(h, [(a, b, y-.03) for a, b, y in FR], .26, vol=.11, flick=.07, sway=7, hook=6); bangs(h, [(-24, -20, .2), (4, 10, .19), (28, 38, .21)], .24, vol=.13, top=.2, flick=.07)
+def d5(h):      # มวยครึ่งหัวขุนศึก
+    h.cap(lens(.47, .0, -.5)); h.ring(86, 274, 12, lens(0, -.95, -1.25), .38, tone=1, fork=1, vol=.05, top=.05, flick=.05, seg=12, wave=.02, dy=.08, hook=5); h.ring(98, 262, 9, lens(0, -.6, -.8), .38, tone=2, fork=1, vol=.09, top=.05, flick=.07, seg=11, wave=.02, hook=6); comb(h, (0, .72, .22), 18, y=lens(.47, .08, .06), w=.30, tone=3); bun(h, (0, .95, .24), .25, 10)
+    for q in (-1, 1): h.lock((q*.1, -.1), q*50, q*58, -.62, .19, vol=.08, top=.07, flick=.05, tone=3, hook=q*8, seg=12, fork=1)
+def d6(h):      # หางม้านักดาบ
+    h.cap(lens(.50, -.02, -.42), tone=1); comb(h, (0, .72, .42), 20); tail(h, [(0, .70, .42), (.02, 1.0, .66), (.04, .76, 1.0), (.12, .1, 1.12), (-.05, -.5, .98), (.0, -.95, 1.0), (.18, -1.2, 1.14)], .25, wave=.04, w=.26); bangs(h, [(-52, -54, -.18), (-35, -37, .10), (-18, -18, .15), (-2, 0, .08), (14, 18, .16), (31, 36, .10), (50, 56, -.18)], .24, root=(0, .08), vol=.08, top=.12, flick=.05, sway=6, hook=6); sides(h, -.42, 63, .15, .03, .08, (0, .05))
+def d7(h):      # มหาดไทยใหม่
+    h.fade = (.02, .16, -.34, -.2); h.cap(lens(.47, .30, .22), tone=1); h.ring(40, 320, 17, lens(.40, .36, .30), .27, tone=1, fork=1, vol=.035, top=.08, flick=.03, up=.0, dy=.03, seg=8)
+    for j in range(5):
+        z = .48-.19*j
+        for x in np.linspace(-.41, .41, 7-(j % 2)): x += h.u(-.03, .02); k = 1-.10*abs(j-2); h.strand([(x*.92, .62, z+.16), (x*k, .74, z+.02), (x*k+.04, .785+.012*j, z-.17), (x*k+.10, .76+.012*j, z-.34), (x*k+.15, .655-.012*j, z-.45)], .36, 3 if j else 2, root=.6, peak=.45, seg=10, wrap=.9, hump=.24, N=lambda P: unit(np.c_[P[:, 0]*.7, np.full(len(P), 1.), np.clip(P[:, 2]+.30, -1, 0)*1.5]))
+def d8(h):      # จุกมาลัย
+    for i in range(16): r = 2*pi*i/16; h.strand([(math.sin(r)*k, y, -math.cos(r)*k) for k, y in ((.44, .635), (.37, .70), (.24, .77), (.13, .88))], .20, 2, root=.9, peak=.4, taper=.4, seg=7, N=lambda P, r=r: np.tile([math.sin(r)*.5, .8, -math.cos(r)*.5], (len(P), 1)))
+    bun(h, (0, 1.07, 0), .28, 11)
+def d9(h):      # ยาวตรงปิ่นดอกไม้
+    s8(h)
+def d10(h):     # เปียข้างดอกจำปา
+    h.cap(lens(.50, -.1, -.5)); body(h, lens(-.2, -.34, -.50), lens(-.05, -.2, -.30), lens(.12, .02, -.02), vol=.11, w=.40, flick=.01, up=.0, hook=-10, dy=.04); sweepb(h, -1, (-.36, -.24, -.12, -.02, .08, .18), vol=.12, flick=.05); h.lock((.1, -.05), 56, 60, -.42, .30, vol=.10, flick=.0, tone=2); h.lock((.1, .1), 82, 66, -.42, .32, vol=.08, flick=.02, tone=2)
+    braid(h, [(.62, -.34, -.34), (.66, -.62, -.52), (.62, -1.0, -.66), (.58, -1.5, -.68)])
+def d11(h):     # บ๊อบหน้าม้า
+    h.cap(lens(.50, -.1, -.5)); body(h, lens(-.40, -.46, -.56), lens(-.12, -.22, -.30), lens(.1, .02, -.04), vol=.15, w=.43, flick=.0, up=.0, dy=.03, hook=5, curl=.09); bangs(h, FL, .31, vol=.11, flick=.0, curl=.01, hook=3, fork=1); bangs(h, [(-25, -25, .15), (-7, -7, .17), (10, 10, .17), (28, 28, .15)], .31, vol=.13, top=.19, flick=.0, fork=1); sides(h, -.46, 54, .30, .0, .13, hook=-5)
+def d12(h):     # หยิกฟูผ้าคาด
+    h.cap(lens(.46, .0, -.45), tone=0); M = 135
+    for i in range(M):
+        a = i*2.39996; y = 1-(i+.5)/M*1.55; q = math.sqrt(max(0, 1-y*y)); d = np.array([math.sin(a)*q, y, -math.cos(a)*q]); f = -d[2]/(q+1e-6)
+        if y < (.42 if f > .5 else -.05 if f > 0 else -.5): continue
+        p = d*np.array([.70, .72, .70])*(1+.08*h.u(-1, 1)); t = unit(np.cross(d, [.2, 1, .1])); b = np.cross(d, t); s0 = h.u(0, 6); u = np.linspace(0, 1, 9); an = s0+u*5.2*h.r.choice((-1, 1)); rr = .13*(1-.55*u); C = p+d*(.02+.09*u)[:, None]+t*(np.cos(an)*rr)[:, None]+b*(np.sin(an)*rr)[:, None]; h.strand(C, .215, h.r.choice((2, 3, 3)), root=.8, peak=.4, seg=8, wrap=.4, hump=.5, taper=.7, N=lambda P, d=d: np.tile(d, (len(P), 1)), soft=.25)
+REC = {i: globals()['s%d' % i] for i in range(1, 31)}; REC.update({100+i: globals()['d%d' % i] for i in range(1, 13)})
+KEEP = {13, 14, 15, 16, 17, 18, 26, 105, 106, 108, 109, 110, 111, 112}      # ทรงที่มีเครื่องประดับจากแบบเดิม
+OUT = {13: 1.03, 16: 1.06, 17: 1.10, 26: .97, 109: 1.12, 110: 1.10, 111: 1.10}
 def build(i):
-    import soft; k = soft.modern(i) if i < 100 else soft.new(i-100); h = L(i*7+3); REC[i](h); return h.out(k['col'], k['name'], k.get('fade'))
+    import soft; k = soft.modern(i) if i < 100 else soft.new(i-100); h = L(i*7+3); h.fade = None; REC[i](h); o = OUT.get(i, 1)
+    if i in KEEP: h.acc += [[q[0], q[1]*(o if q[2] > -.35 else 1), q[2], q[3]*(o if q[2] > -.35 else 1), *([v*(o if abs(q[1])+abs(q[3]) < .1 and max(q[4], q[6]) > .9 else 1) for v in q[4:7]]), *q[7:]] for q in k['acc']]
+    return h.out(k['col'], k['name'], h.fade)
 if __name__ == '__main__':
     texture(os.path.join(_D, 'silk.png')); O = {}
     for i in [int(a) for a in sys.argv[2:]] or sorted(REC): O[i] = build(i); print(i, len(O[i]['f'])//3, end=' ')
