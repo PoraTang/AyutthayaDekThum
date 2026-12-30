@@ -256,7 +256,7 @@ shot({ set = "field", dur = 1.6, mood = "war", to = "storm", hand = 0.25, beat =
 shot({ set = "field", dur = 2.2, mood = "storm", hand = 0.2, beat = { "walk", "heart" }, wind = 0.5, near = 30,
 	sub = { { 0.15, 2, nil, "ขุนศึกหน้ากากเหล็ก… ไม่เคยมีใครรอดจากดาบของมัน" } }, cue = { { 0.75, function(L) bolt(L(V3(-20, 130, -190)), L(V3(-34, 4, -190)), 2.6) end } },
 	go = function(t, w, dw, L)
-		X.dark:go(SPOT.field * CF(0, 0, -44 + 9 * w) * HALF, 9, dw); X.dark:carry(X.black, { r = { 1.45, -0.9, -0.35 }, b = { -24, -20, 0 } }); X.black.r.j.Neck.Transform = X.black.r.j.Neck.Transform * ANG(rad(-6), 0, 0)
+		X.dark:go(SPOT.field * CF(0, 0, -44 + 9 * w) * HALF, 9, dw); X.dark:carry(X.black, { r = { 1.45, -0.9, -0.35 }, b = { -24, -20, 50 } }); X.black.r.j.Neck.Transform = X.black.r.j.Neck.Transform * ANG(rad(-6), 0, 0)
 		for i = 1, #X.enemy do local e = X.enemy[i]; e:go(SPOT.field * CF((i % 2 == 0 and 1 or -1) * (9 + math.floor(i / 2) * 3.4), 0, -58 + 7 * w - i % 3 * 4) * HALF, w * 1.4 + i * 0.3, 0.4, 3) end
 		if math.random() < 0.3 then smoke(L(V3(math.random(-16, 16), 1, -50)), 1, 5, C(92, 100, 118), 4, 2) end
 		return L(V3(-9.5 + t, 1.4, -18 + 1.4 * t)), L(V3(-0.4, 8, -43 + 9 * w)), lerp(36, 29, t / 2.2), 4
@@ -281,7 +281,7 @@ shot({ bare = true, face = "hurt", set = "field", dur = 2.0, mood = "storm", han
 shot({ bare = true, face = "hurt", set = "field", dur = 2.0, mood = "storm", hand = 0.08, beat = { "heart", "walk" }, wind = 0.35, near = 5, lid = function(t) return t < 0.9 and 0 or t < 1.2 and 0.72 * ease(part(t, 0.9, 1.15)) or t < 1.45 and lerp(0.72, 0.2, ease(part(t, 1.2, 1.4))) or lerp(0.2, 1, ease(part(t, 1.45, 1.95))) end, blur = function(t) return 4 + 16 * part(t, 0.6, 1.9) end,
 	go = function(t, w, dw, L) -- ติดพื้นโคลน เห็นม้าดำเดินเข้ามา
 		X.hero:put(SPOT.field * CF(0, 0.75, 6) * ANG(rad(88), rad(24), 0), { body = { 0, -4, 0 }, hip = { 0, 0, 0, 0 }, right = { 1.6, 0.35, 0.2 }, left = { -1.5, -0.5, 0.2 }, feet = { l = { -0.7, 0.2, 14 }, r = { 0.6, -0.3, -16, 0.3 } }, turn = 26 })
-		dropSword(SPOT.field * CF(-4.6, 0.2, 3.4) * ANG(0, rad(64), rad(90))); X.dark:go(SPOT.field * CF(1.5, 0, -21 + 5 * math.min(w, 1.5)) * HALF, w < 1.5 and 5 or 0, dw); X.dark:carry(X.black, { r = { 1.45, -0.95, -0.35 }, b = { -20, -30, 0 }, nod = -18 })
+		dropSword(SPOT.field * CF(-4.6, 0.2, 3.4) * ANG(0, rad(64), rad(90))); X.dark:go(SPOT.field * CF(1.5, 0, -21 + 5 * math.min(w, 1.5)) * HALF, w < 1.5 and 5 or 0, dw); X.dark:carry(X.black, { r = { 1.45, -0.95, -0.35 }, b = { -20, -30, 50 }, nod = -18 })
 		for i = 1, 8 do X.enemy[i]:go(SPOT.field * CF((i % 2 == 0 and 1 or -1) * (6 + i * 2), 0, -26 - i % 3 * 3) * HALF, i, 0, 0) end
 		return L(V3(-5.6, 1.0, 10.6)), L(V3(0.4, 3.4, -6)), 48, 9
 	end })
@@ -293,7 +293,7 @@ local function jail(t, w, escaped)
 	lamp(1, (SPOT.camp * CF(4, 4, 33)).Position, 3, 50); lamp(2, (SPOT.camp * CF(-10, 4, 39)).Position, 3, 50)
 end
 local function guards(w)
-	X.foes[2]:pose(SPOT.camp * CF(-11 + 5.2 * w, 0, 11.5) * ANG(0, -pi / 2, 0), (function() local k = Folk.walk(K.stand(w), w * 1.4, X.foes[2].c); k.right, k.r, k.b = nil, { 1.2, -1.05, -0.4 }, { -10, -30, 0 }; k.left = { -0.9, 0.35, -0.95 }; return k end)()); lamp(3, (SPOT.camp * CF(-11 + 5.2 * w, 6.4, 12.6)).Position, 2.6, 24)
+	X.foes[2]:pose(SPOT.camp * CF(-11 + 5.2 * w, 0, 11.5) * ANG(0, -pi / 2, 0), (function() local k = Folk.walk(K.stand(w), w * 1.4, X.foes[2].c); k.right, k.r, k.b = nil, { 1.2, -1.05, -0.4 }, { -10, -30, 50 }; k.left = { -0.9, 0.35, -0.95 }; return k end)()); lamp(3, (SPOT.camp * CF(-11 + 5.2 * w, 6.4, 12.6)).Position, 2.6, 24)
 	for i = 1, 6 do X.enemy[i]:go(SPOT.camp * CF(-20 + i * 7, 0, 30 + i % 2 * 9) * ANG(0, i * 1.3, 0), 0, 0, 0) end
 end
 shot({ set = "camp", dur = 3.6, mood = "camp", hand = 0.18, beat = { "heart" }, wind = 0.12, lid = function(t) return t < 0.35 and 1 or t < 1.0 and lerp(1, 0.35, ease(part(t, 0.35, 0.9))) or t < 1.35 and lerp(0.35, 1, ease(part(t, 1.0, 1.25))) or lerp(1, 0, ease(part(t, 1.4, 2.0))) end, blur = function(t) return 26 * (1 - ease(part(t, 0.6, 2.7))) end,

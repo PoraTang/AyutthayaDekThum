@@ -109,7 +109,7 @@ def person(fn, foe=False, fix=None, side=False, items=True):
                 q, part, a, b, top_, ln, tt = best; rows.append(row(('Right' if q == 'R' else 'Left')+part, o, (0, top_-ln*tt, 0), (s[0]*1.12, s[1], s[2]*1.12), np.eye(3))); continue
             if t: continue
             near = min('RL', key=lambda q: np.linalg.norm(c-V(*H[q])))
-            if c[1] > 3.3 and c[2] > -.7 and x/w > 1.12: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
+            if 3.3 < c[1] < 5.2 and c[2] > -.7 and x/w > 1.12: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
             elif c[1] < 1.75 and (x > 1.45 or c[1] < .9 and x > 1.2 or c[2] < -1.15): t = 'Side'
             elif (x > 1.12*w+.1 or c[2] < -.95) and np.linalg.norm(c-V(*H[near])) < 2.4 and c[1] < 6.2: t = 'Carry'+near if abs(H[near][0]) > 1.15 else 'UpperTorso'
         if t == 'Side':
@@ -119,7 +119,7 @@ def person(fn, foe=False, fix=None, side=False, items=True):
             if not items: continue
             b = V(*((-1.35, 2.6, -1.5) if fn is foes.e5 else (-1.45, 2.6, -1.45))) if foe else V(*H[t[5]]); rows.append(row(t, o, c-b, s, R)); continue
         if t is None:
-            if x/w > 1.12 and c[1] > 3.3: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
+            if x/w > 1.12 and 3.3 < c[1] < 5.2: t = 'RightUpperArm' if c[0] > 0 else 'LeftUpperArm'
             elif c[1] > 4.2: t = 'Head'
             elif c[1] < 2.5 and s[1] < 2 or c[1] < 1.4: t = 'LowerTorso'
             else: t = 'UpperTorso'

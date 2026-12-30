@@ -19,6 +19,8 @@ def g1():      # ลูกน้องมีด: เสื้อกั๊กเ�
     m, H = foes.foe(SK2, None, ('chong', 0x6A1F1C, 0xC98A3A), 1.04, 0, hat=horns, beard='curl'); foes.vest(m, DK, 0xC98A3A); sash(m, RD, GOLD, 1.04); arms(m, H, LTH); m.bar((-.8, 3.95, -.6), (.8, 2.5, -.62), .3, .1, LTH); foes.wp(m, H['R'], machete, -20, -6); return m
 def g2():      # ลูกน้องตัวใหญ่ถือขวาน: คลุมหนังควายบ่าเดียว
     m, H = foes.foe(SK3, None, ('chong', 0x33303A, 0x8E8078), 1.16, 0, hair='bald', beard='full', hat=lambda m: horns(m, 1.15, 0xCFC4A8)); sash(m, 0x6A1F1C, GOLD, 1.16); m.b(1.35, 3.98, 0, 1.3, .42, 1.34, DK); m.b(1.5, 3.7, 0, 1.24, .3, 1.36, DK2); m.bar((.95, 3.9, -.62), (-.9, 2.5, -.66), .42, .12, DK); arms(m, H, 0x6A1F1C); foes.wp(m, H['R'], axe, -20, -8); return m
+def hatchet(m):      # ขวานมือเดียวตามแบบ
+    with m.at(k=1.15): axe(m)
 def seng(): return mini.seng(False)
 def boss1(): return mini.u1()
 def run(fn, **k):
@@ -32,4 +34,4 @@ if __name__ == '__main__':
     out = ['-- สร้างจาก tools/sitaart.py (อย่าแก้ตรงนี้): คนบ้านสีทา ลูกน้องโจร และโจรเขาควาย', 'local A = {}']
     for k, fn, kw in (('bua', bua, {}), ('seng', seng, {}), ('sb1', g1, dict(foe=True)), ('sb2', g2, dict(foe=True)), ('buffalo', boss1, dict(foe=True))): t = run(fn, **kw); print(k, t.count('\n'), t[:170].replace('\n', ' ')); out.append('A.%s = %s' % (k, t))
     open(os.path.join(ROOT, 'src', 'shared', 'SitaArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(out+['return A', '']))
-    json.dump(dict(foe_pestle=dict(Main=FA.weapon(mini.pestle))), open(os.path.join(ROOT, 'tools', 'sita_weapons.json'), 'w'))
+    json.dump(dict(foe_pestle=dict(Main=FA.weapon(mini.pestle)), foe_hatchet=dict(Main=FA.weapon(hatchet))), open(os.path.join(ROOT, 'tools', 'sita_weapons.json'), 'w'))

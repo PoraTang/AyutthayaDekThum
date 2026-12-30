@@ -51,7 +51,7 @@ for _, l in ipairs({ P.UPPER, P.LOWER }) do for _, n in ipairs(l) do table.inser
 local function angle(a) return (a + pi) % (2 * pi) - pi end
 local function ease(t) t = clamp(t, 0, 1); return t * t * (3 - 2 * t) end
 local function near(p) return (p - cam.CFrame.Position).Magnitude end
-local HANG = { -1.1, -0.95, -0.16 }
+local HANG = { -1.5, -0.9, -0.25 }
 -- ท่าเซ: s = ข้างที่โดน, big = โดนหนัก
 local function stagger(st, s, big)
 	local g = st.guard
@@ -60,7 +60,7 @@ local function stagger(st, s, big)
 	local hit = { r = { 1.45, 0.35 + 0.2 * q, 0.1 }, b = { -70, 56, 30 }, body = { 30 * s * q, -17 * q, 9 * s }, hip = { 0.12 * s, -0.5 - 0.2 * (q - 1), 0.34 * q, 16 * s }, feet = { l = { -0.66, -0.5, 10, 0.25 }, r = { 0.78, 1.4 + 0.2 * q, -40 } }, left = { -1.45, 0.3 * q, -0.1 }, ease = "out" }
 	if st.guard.off then hit.left = nil; hit.off = { { -1.45, 0.35, 0.1 }, { 70, 56, -30 } } end
 	local low = table.clone(hit); low.body, low.hip, low.left, low.ease = { 14 * s, 26 * (q - 0.4), 5 * s }, { 0, -0.62 * q, 0.24, 8 * s }, not low.off and { -0.75, -0.85, -0.85 } or nil, "io"
-	low.r, low.b = { 1.2, -0.75, -0.6 }, { 10, -34, 0 }; if low.off then low.off = { { -1.1, -0.75, -0.6 }, { -10, -34, 0 } } end
+	low.r, low.b = { 1.2, -0.75, -0.6 }, { 10, -34, 55 }; if low.off then low.off = { { -1.1, -0.75, -0.6 }, { -10, -34, -55 } } end
 	local back = key(1, g); back.ease = "io"
 	return { key(0, g), key(big and 0.16 or 0.26, hit), key(big and 0.6 or 0.62, low), back }
 end
@@ -87,7 +87,7 @@ for i = 1, 3 do local h = Instance.new("Highlight"); h.FillColor, h.FillTranspar
 local function blink(m) local b = flash[1]; for _, x in ipairs(flash) do if x.h.Adornee == m then b = x; break end; if x.t < b.t then b = x end end; b.h.Adornee, b.h.Enabled, b.t = m, true, os.clock() end
 local function make(m)
 	local kind, id = m:GetAttribute("Enemy"), m:GetAttribute("Form")
-	local spec = table.clone(look(id)); spec.look = table.clone(spec.look); spec.look.h = m:GetScale()
+	local spec = table.clone(look(id)); spec.look = table.clone(spec.look); local g = m:GetScale(); spec.grow = g; for _, k in ipairs({ "h", "w", "hd", "d" }) do spec.look[k] = spec.look[k] * g end -- ตัวใหญ่ขยายทุกด้าน ไม่ใช่ยืดแค่ความสูง
 	local u = Bodies.build(spec)
 	local hum, root = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
 	if not u then return end
@@ -222,7 +222,7 @@ local function animate(u, dt, now)
 			local bd, hp = key.body or { 0, 2, 0 }, key.hip or { 0, -0.04, 0, 0 }
 			key.body = { bd[1] + (ready and 3 * w or 0), bd[2] + 1.6 * sin(u.t * 2.6 - 1), bd[3] or 0 }
 			key.hip = { hp[1] + 0.06 * w, hp[2] + 0.04 * b, hp[3], hp[4] }
-			key.feet = key.feet or { l = { -0.55, 0.05, 12 }, r = { 0.58, 0.12, -16 } }
+			key.feet = key.feet or { l = { -0.8, 0.22, 16 }, r = { 0.82, -0.22, -20 } }
 			key.left = key.left or not key.off and HANG or nil
 			local turn = angle(want - u.yaw)
 			if math.abs(turn) > 0.2 then local s = sin(u.t * 13); local f = key.feet; key.feet = { l = { f.l[1], f.l[2], f.l[3], math.max(0, s) * 0.25 }, r = { f.r[1], f.r[2], f.r[3], math.max(0, -s) * 0.25 } } end

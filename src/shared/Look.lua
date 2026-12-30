@@ -206,7 +206,7 @@ end
 -- ปรับความสูงและรูปร่าง
 function L.scale(model, look)
 	local hum = model:FindFirstChildOfClass("Humanoid")
-	for n, v in pairs({ BodyHeightScale = look.h, BodyWidthScale = look.w, BodyDepthScale = 1 + (look.w - 1) * (look.w > 1 and 1.4 or 1), HeadScale = look.hd }) do local o = hum:FindFirstChild(n); if o then o.Value = v end end
+	for n, v in pairs({ BodyHeightScale = look.h, BodyWidthScale = look.w, BodyDepthScale = look.d or 1 + (look.w - 1) * (look.w > 1 and 1.4 or 1), HeadScale = look.hd }) do local o = hum:FindFirstChild(n); if o then o.Value = v end end
 end
 -- หัวยิ้มแบบดั้งเดิม ซ้อนแทนหัวรุ่นใหม่ที่หน้าเฉย
 local function face(model, f, colors, look)

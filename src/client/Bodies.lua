@@ -63,12 +63,13 @@ local function build(spec, lantern)
 	m.Name = "Person"; m:PivotTo(store); m.Parent = folder
 	Look.scale(m, spec.look); task.wait(); task.wait()
 	if not m.Parent then return end
+	if spec.art then Parts.slim(m, spec.grow) end
 	Look.apply(m, spec.look, true)
 	if spec.tint then for _, p in ipairs(m.LookParts:GetChildren()) do local c = p:IsA("BasePart") and spec.tint[p:GetAttribute("Tone") or ""]; if c then p.Color = Color3.fromHex(c) end end end
 	if spec.extra then Look.extra(m, spec.look, spec.extra) end
 	local a = spec.art; if a then Parts.finish(m, a) end
 	local r = P.rig(m); if not r then m:Destroy(); return end
-	local c = P.measure(r)
+	local c = P.measure(r); c.skirt = a and a.gown -- ผ้าซิ่นหรือครุย ก้าวกว้างไม่ได้
 	local hold = Instance.new("Folder"); hold.Name = "Held"; hold.Parent = m
 	local item = lantern and not spec.weapon and "lantern" or spec.item
 	if spec.weapon then arm(m, spec.weapon, hold) elseif item then give(m, "Right", item, hold) end

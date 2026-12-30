@@ -24,7 +24,7 @@ local W = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):Wa
 local LOOSE = { HeldR = true, HeldL = true, CarryR = true, CarryL = true, Side = true }
 function F.look(a, skip)
 	local l = table.clone(W.default)
-	for k, v in pairs({ skin = a.skin, w = a.w, h = a.h, hd = a.hd, hair = "bald", beard = "none", shirt = "none", pant = "none", sash = "none", acc = {} }) do l[k] = v end
+	for k, v in pairs({ skin = a.skin, w = a.w, h = a.h, hd = a.hd, d = math.min(a.w, 1), hair = "bald", beard = "none", shirt = "none", pant = "none", sash = "none", acc = {} }) do l[k] = v end
 	return { look = l, art = a, extra = function(k)
 		if a.top then
 			local c, s2 = Color3.fromHex(a.top), Color3.fromHex(a.sc or a.top); k.shell("UpperTorso", { 1.04, 1.01, 1.07 }, c)
@@ -32,6 +32,15 @@ function F.look(a, skip)
 		end
 		for _, r in ipairs(a.p) do if not LOOSE[r[1]] and not (skip and skip[r[1]]) then k.raw(r) end end
 	end }
+end
+-- แขนเรียวตามแบบ (หุ่นปกติแขนหนาเท่าขา)  g = ตัวใหญ่กี่เท่า
+function F.slim(m, g)
+	g = g or 1
+	for side, q in pairs({ Left = -1, Right = 1 }) do
+		for _, n in ipairs({ "UpperArm", "LowerArm", "Hand" }) do local p = m:FindFirstChild(side .. n); if p then p.Size = V3(math.min(p.Size.X, 0.88 * g), p.Size.Y, math.min(p.Size.Z, 0.9 * g)) end end
+		local up = m:FindFirstChild(side .. "UpperArm"); local j = up and up:FindFirstChild(side .. "Shoulder")
+		if j and j:IsA("Motor6D") then j.C1 = CF(q * 0.07 * g, 0, 0) * j.C1 elseif j and j:IsA("AnimationConstraint") then j.Attachment1.CFrame = CF(q * 0.07 * g, 0, 0) * j.Attachment1.CFrame end -- เลื่อนเข้าชิดลำตัว ไม่ให้มีร่อง
+	end
 end
 -- ซ่อนหน้ามาตรฐาน (แบบมีหน้าของตัวเอง) และใส่สีรองเท้า
 function F.finish(m, a)

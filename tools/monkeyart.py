@@ -28,9 +28,13 @@ def foe(i):
         try: (monkey.k1 if i == 0 else lambda: monkey.minion(i-1))()
         finally: monkey.fig = keep
     return f
+def bunch(t):      # ลิงไม้พลองใช้สองมือตี กล้วยจึงเหน็บเอวแทนถือ
+    M = FA.Rec()
+    with M.at(-.62, 2.2, -.74, 0, .95): [monkey.banana(M, .1*i, .1*i, -.1*i, 1.2, (0, 30*i, 20*i)) for i in range(3)]
+    r = ',\n'.join(FA.row('LowerTorso', o, o['c']-FA.V(*FA.REST['LowerTorso']), o['s'], o['R']) for o in M.out); a, b = t.split(' p = {\n', 1); return a+' p = {\n'+r+',\n'+b
 def club(m): m.cy(0, -2.4, 0, .3, 4.8, 0x8A6A3A); [m.cy(0, -2+.9*i, 0, .37, .1, 0x5A4022) for i in range(5)]
 if __name__ == '__main__':
     out = ['-- สร้างจาก tools/monkeyart.py (อย่าแก้ตรงนี้): จ่าฝูงลิง ลูกน้องลิง และพ่อค้าแช่ม', 'local A = {}']
-    for k, fn, kw in (('kong', foe(0), dict(foe=True)), ('mk1', foe(1), dict(foe=True)), ('mk2', foe(2), dict(foe=True)), ('mk3', foe(3), dict(foe=True)), ('cham', cham, {})): t = run(fn, **kw); t = toes(t) if kw else t; print(k, t.count('\n'), t[:120].replace('\n', ' ')); out.append('A.%s = %s' % (k, t))
+    for k, fn, kw in (('kong', foe(0), dict(foe=True)), ('mk1', foe(1), dict(foe=True)), ('mk2', foe(2), dict(foe=True)), ('mk3', foe(3), dict(foe=True)), ('cham', cham, {})): t = run(fn, **kw); t = toes(t) if kw else t; t = bunch(t) if k == 'mk3' else t; print(k, t.count('\n'), t[:120].replace('\n', ' ')); out.append('A.%s = %s' % (k, t))
     open(os.path.join(ROOT, 'src', 'shared', 'MonkeyArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(out+['return A', '']))
     json.dump({k: dict(Main=FA.weapon(f)) for k, f in (('foe_mace', monkey.krabong), ('foe_sling', monkey.sling), ('foe_club', club))}, open(os.path.join(ROOT, 'tools', 'monkey_weapons.json'), 'w'))

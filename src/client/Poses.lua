@@ -122,7 +122,7 @@ function P.solve(c, key, opt)
 	if opt.legs and key.feet then
 		for side, t in pairs({ Left = key.feet.l, Right = key.feet.r }) do
 			local yaw = ANG(0, rad(t[3] or 0), 0)
-			local foot = CF(t[1] * c.leg / 1.72, c.floor + c.foot + (t[4] or 0) * (t[6] and c.leg / 1.72 or 1), t[2] * c.leg / 1.72) * yaw
+			local foot = CF((c.skirt and math.clamp(t[1], -0.52, 0.52) or t[1]) * c.leg / 1.72, c.floor + c.foot + (t[4] or 0) * (t[6] and c.leg / 1.72 or 1), t[2] * c.leg / 1.72) * yaw
 			if t[4] then foot = foot * ANG(-rad(t[6] and t[5] or 28 * t[4]), 0, 0) end
 			leg(side, foot, t[6] and V3(t[6], t[7], t[8]) or yaw * V3(side == "Left" and -0.15 or 0.15, 0, -1)) -- t[5-8] = กดปลายเท้าและทิศเข่า (เข่า เตะ)
 		end

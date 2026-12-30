@@ -74,8 +74,8 @@ F.items = {
 }
 
 ---------------- ท่า: คืนคีย์ท่าให้ Poses.solve  t = เวลา, w = จังหวะเฉพาะคน ----------------
-local FEET = { l = { -0.5, 0.02, 9 }, r = { 0.52, 0.06, -11 } }
-local HANG_L, HANG_R = { -1.12, -0.98, -0.16 }, { 1.12, -0.98, -0.16 }
+local FEET = { l = { -0.72, 0.18, 12 }, r = { 0.74, -0.16, -15 } }
+local HANG_L, HANG_R = { -1.42, -0.92, -0.22 }, { 1.42, -0.92, -0.22 }
 local function base(t, lean) local s = sin(t * 1.7); return { body = { 0, (lean or 1) + s * 1.1, 0 }, hip = { sin(t * 0.55) * 0.05, -0.03 + s * 0.012, 0, 0 }, feet = FEET, left = { HANG_L[1], HANG_L[2] + s * 0.015, HANG_L[3] }, right = { HANG_R[1], HANG_R[2] + s * 0.015, HANG_R[3] } } end
 local function hold(k, r, b) k.right, k.r, k.b = nil, r, b; return k end
 F.poses = {

@@ -335,12 +335,13 @@ local function arm(f, id, lv)
 	local folder = Instance.new("Folder"); folder.Name = "WeaponView"
 	local L1, L2, G1, G2 = {}, {}, {}, {}
 	local mh = w.style == "archer" and lh or rh -- ธนูถือมือซ้าย
-	attach(set.Main, mh, GRIP, folder, 1, L1)
+	local g = f.spec and f.spec.grow or 1 -- หัวหน้าตัวใหญ่ อาวุธใหญ่ตาม
+	attach(set.Main, mh, GRIP, folder, g, L1)
 	if lv >= 5 then local _, c = N.look(lv); f.up = c end
 	local color = f.up or w.fx or WHITE
-	f.main = blade(set.Main, mh, GRIP, folder, color, 1, w.style == "pole" and 0.62 or nil); aura(w, f.main, folder); shine(lv, set.Main, mh, f.main, folder, G1)
+	f.main = blade(set.Main, mh, GRIP, folder, color, g, w.style == "pole" and 0.62 or nil); aura(w, f.main, folder); shine(lv, set.Main, mh, f.main, folder, G1)
 	if set:FindFirstChild("Aura") then attach(set.Aura, rh, GRIP, folder, 1, G1) end
-	if set:FindFirstChild("Off") then attach(set.Off, lh, GRIP, folder, 1, L2); f.off = blade(set.Off, lh, GRIP, folder, color, 1); aura(w, f.off, folder); shine(lv, set.Off, lh, f.off, folder, G2) end
+	if set:FindFirstChild("Off") then attach(set.Off, lh, GRIP, folder, g, L2); f.off = blade(set.Off, lh, GRIP, folder, color, g); aura(w, f.off, folder); shine(lv, set.Off, lh, f.off, folder, G2) end
 	f.w = w
 	local scab = set:FindFirstChild("Scabbard")
 	if f.stows then
@@ -431,7 +432,7 @@ local PUT = {
 	cross = { r = { 1.0, 0.95, 0.1 }, b = { -10, 150, 0 }, off = { { -1.0, 0.95, 0.1 }, { 10, 150, 0 } } },
 	sling = { r = { 0.8, -0.2, -0.6 }, b = { 40, 66, 0 }, left = "grip" },
 	bow = { r = { 1.2, -0.9, -0.2 }, b = { 0, -40, 0 }, off = { { -1.0, 0.9, 0.15 }, { 20, 130, 0 } } }, cross_bow = { r = { 0.8, -0.2, -0.6 }, b = { 40, 66, 0 }, left = "grip" },
-	side = { r = { 1.3, -0.75, -0.25 }, b = { 0, -66, 0 }, off = { { -1.3, -0.75, -0.25 }, { 0, -66, 0 } } },
+	side = { r = { 1.3, -0.75, -0.25 }, b = { 0, -66, 55 }, off = { { -1.3, -0.75, -0.25 }, { 0, -66, -55 } } },
 }
 local ALL = {}
 for _, n in ipairs(P.UPPER) do ALL[n] = "up" end

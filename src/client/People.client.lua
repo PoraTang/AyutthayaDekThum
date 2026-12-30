@@ -55,7 +55,7 @@ local function animate(u, dt, pos, yaw, speed, eye, now)
 	if speed > 0 or math.abs(turn) > 0.002 or not u.placed or (u.at and (u.at - pos).Magnitude > 0.01) then u.root.CFrame = cf; u.placed, u.at = true, pos end
 	local pose = Folk.poses[u.lantern and "staff" or spec.pose]
 	local key = (spec.work and close and Folk.poses.stand or pose)(u.t, u.c, u.m)
-	if spec.work and close then key.right, key.r, key.b = nil, { 0.98, -0.86, -0.4 }, { 0, -40, 0 } end
+	if spec.work and close then key.right, key.r, key.b = nil, { 0.98, -0.86, -0.4 }, { 0, -40, 55 } end
 	if u.lantern then key.r, key.b = { 0.86, -0.3, -0.72 }, { 0, 0, 0 } end
 	if speed > 0.1 then u.step = u.step + dt * speed / (3.2 * u.c.leg / 1.72); key = Folk.walk(key, u.step, u.c)
 	elseif math.abs(turn) > 0.25 then key = table.clone(key); local s = math.sin(u.t * 12); key.feet = { l = { -0.5, 0, 6, math.max(0, s) * 0.2 }, r = { 0.5, 0, -6, math.max(0, -s) * 0.2 } } end
