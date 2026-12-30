@@ -10,7 +10,7 @@ info = LK.build(I); h = LK.L(I*7+3); h.fade = None; LK.REC[I](h)
 # ---- โมเดลสี่เหลี่ยมล้วน + แผ่นลายแยกช่อ
 V, F, UV0, UV1, WG, TN = [], [], [], [], [], []; S = []; base = 0; rj = np.random.default_rng(I)
 for P, U in zip(h.P, h.U):
-    m = 40 if len(P) == 520 else 6; n = len(P)//m; G = P.reshape(n, m, 3); L = np.linalg.norm(np.diff(G[:, 0], axis=0), axis=1).sum(); W = np.linalg.norm(np.diff(G, axis=1, append=G[:, :1]), axis=2).sum(1).max(); S.append((P, U, m, n, L, W))
+    m = 40 if len(P) == 600 else 6; n = len(P)//m; G = P.reshape(n, m, 3); L = np.linalg.norm(np.diff(G[:, 0], axis=0), axis=1).sum(); W = np.linalg.norm(np.diff(G, axis=1, append=G[:, :1]), axis=2).sum(1).max(); S.append((P, U, m, n, L, W))
 def pack(k):      # วางแถบแนวตั้งเรียงเป็นชั้น
     O = sorted(range(len(S)), key=lambda i: -S[i][4]); x = y = row = 0; R = {}; g = 6/RES
     for i in O:
