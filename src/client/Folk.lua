@@ -114,10 +114,10 @@ F.poses = {
 		return { hipAt = V3(0, c.floor + 0.36 + pelvis, 0.25), body = { 0, 2 + s * 1.2, 0 }, legs = { Left = leg(-1, -0.98), Right = leg(1, -0.62) }, left = { -0.16, -0.92 + s * 0.01, -0.62 }, right = { 0.16, -0.88 + s * 0.01, -0.66 } }
 	end,
 }
-function F.wai(k) k = table.clone(k); k.r, k.b, k.off = nil, nil, nil; k.body = { 0, 13, 0 }; k.right = { 0.09, 0.06, -0.78, fingers = { 0, 1, -0.25 } }; k.left = { -0.09, 0.06, -0.78, fingers = { 0, 1, -0.25 } }; return k end
+function F.wai(k) k = table.clone(k); k.r, k.b, k.off, k.raw = nil, nil, nil, nil; if k.feet then k.feet = FEET end; k.body = { 0, 13, 0 }; k.right = { 0.09, 0.06, -0.78, fingers = { 0, 1, -0.25 } }; k.left = { -0.09, 0.06, -0.78, fingers = { 0, 1, -0.25 } }; return k end
 -- ก้าวเดิน: v = ความเร็ว, p = จังหวะ 0-1 (เท้าที่ยันพื้นถอยหลังเท่าความเร็วจริง จึงไม่ลื่น)
 function F.walk(k, p, c)
-	k = table.clone(k)
+	k = table.clone(k); k.raw = nil
 	local function foot(q, x, yaw) q = q % 1; if q < 0.5 then return { x, -0.8 + q * 3.2, yaw } end; local u = (q - 0.5) * 2; return { x, 0.8 - 1.6 * u * u * (3 - 2 * u), yaw, sin(u * pi) * 0.42 } end
 	k.feet, k.hipAt, k.legs = { l = foot(p, -0.44, 4), r = foot(p + 0.5, 0.44, -4) }, nil, nil
 	local s = cos(p * 2 * pi)
@@ -139,6 +139,7 @@ local function A(id, t)
 	local a = Art[id]; local spec = Parts.look(a); t = t or {}
 	for k, v in pairs(t) do spec[k] = v end
 	spec.greet = spec.greet or "nod"
+	if a.exact then spec.rest = "art_" .. id; F.poses[spec.rest] = function(time) return Parts.stand(a, time) end; spec.pose = spec.pose or spec.rest end
 	if not spec.pose then
 		local R, L = a.pose.R, a.pose.L; if t.at then R = { at = t.at, aim = R.aim } end
 		F.poses["art_" .. id] = function(time)

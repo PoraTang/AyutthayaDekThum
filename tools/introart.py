@@ -9,14 +9,7 @@ import foeart as FA, body, foes, fx, war, people, boss, mini, general, cast, com
 from body import V, rgb
 MODS = (fx, war, people, boss, mini, general, cast, C2); FA.MODS = FA.MODS+MODS; FA.GLOW |= {0xFF5A2A, 0xFF6A2A, 0xFFB02A}
 body.M.tag = None
-SKIN = {'%02X%02X%02X' % tuple(int(round(x)) for x in rgb(body.SK, f)) for f in (1, 1.05, .94, .9, .8, .85, .95, .86, .97)}
-def run(fn, **k):
-    mods = [q for q in MODS if hasattr(q, 'limb')]; keep = [q.limb for q in mods]
-    def limb_(m, *a, **kw): n = len(m.out); FA.real['limb'](m, *a, **kw); [o.update(limb=1) for o in m.out[n:]]
-    for q in mods: q.limb = limb_
-    try: return FA.person(fn, **k)
-    finally:
-        for q, v in zip(mods, keep): q.limb = v
+import exact as EX
 def helmet(m, sk, *a, hat=None, **k):       # หน้ากับผมเป็นของผู้เล่นเอง เอาแต่หมวก
     old, m.tag = m.tag, 'Head'
     F = m.F; m.F = [(np.eye(3), V(0, 0, 0), 1)]
@@ -110,11 +103,8 @@ def cliff():    # หน้าผาเหนือแม่น้ำ ขอบ�
     return m
 SETS = dict(city=city, field=field, camp=camp, wood=wood, cliff=cliff)
 if __name__ == '__main__':
-    out = ['-- สร้างจาก tools/introart.py (อย่าแก้ตรงนี้): ตัวละครของฉากเปิดเรื่อง  ("SKIN" = ใช้สีผิวผู้เล่น)', 'local A = {}']
-    for k, fn, kw in (('hero', bare(cast.h1), {}), ('cap', bare(cast.p3_), {}), ('black', cast.k1, {}), ('s1', cast.s1, {}), ('s2', cast.s2, {}), ('s3', cast.s3, {}), ('lord', lord, {})):
-        t = run(fn, **kw)
-        if k in ('hero', 'cap'): t = t.split('p = {\n', 1); body_ = t[1]; [None for _ in ()]; body_ = '\n'.join(q.replace('"%s"' % c, '"SKIN"') if (c := next((h for h in SKIN if '"%s"' % h in q), None)) else q for q in body_.split('\n')); t = t[0]+'p = {\n'+body_
-        print(k, t.count('\n'), t[:230].replace('\n', ' ')); out.append('A.%s = %s' % (k, t))
+    out = ['-- สร้างจาก tools/introart.py (อย่าแก้ตรงนี้): ตัวละครของฉากเปิดเรื่อง  (สี "S0.9" = สีผิวผู้เล่น x 0.9)', 'local A = {}']
+    for k, fn, face in (('hero', bare(cast.h1), True), ('cap', bare(cast.p3_), True), ('black', cast.k1, False), ('s1', cast.s1, False), ('s2', cast.s2, False), ('s3', cast.s3, False), ('lord', lord, False)): print(k); out.append('A.%s = %s' % (k, EX.person(fn, face=face)[0]))
     open(os.path.join(ROOT, 'src', 'shared', 'IntroArt.lua'), 'w', encoding='utf8', newline='\n').write('\n'.join(out+['return A', '']))
     out = ['-- สร้างจาก tools/introart.py (อย่าแก้ตรงนี้): ฉากของคัตซีนเปิดเรื่อง และทหารไกล ๆ', '-- ชิ้นฉาก = { ทรง, x, y, z, กว้าง, สูง, ลึก, หมุน x y z, สี, 1 = เรืองแสง }', 'local S = { crowd = {} }']
     for k, fn in (('a1', town.t13), ('a2', town.t14), ('a3', town.t16), ('f1', cast.s1), ('f2', cast.s2), ('f3', cast.s3), ('c1', cast.p3_)): q = crowd(fn); print('crowd', k, len(q)); out.append('S.crowd.%s = {\n%s }' % (k, ',\n'.join(q)))

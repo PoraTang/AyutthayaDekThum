@@ -234,7 +234,7 @@ def build(assets, root):
         g = Inst('Folder', k, f)
         for nm, L in sets.items():
             w = Wpn(g, nm, 0)
-            for kd, c, z, R, col, glow in L: w.raw(z, c, (R[0], R[3], R[6]), (R[1], R[4], R[7]), (R[2], R[5], R[8]), int(col, 16), 'Neon' if glow else 'SmoothPlastic', shape=2 if kd == 'c' else None)
+            for kd, c, z, R, col, glow in L: i = w.raw(z, c, (R[0], R[3], R[6]), (R[1], R[4], R[7]), (R[2], R[5], R[8]), int(col, 16), 'Neon' if glow else 'SmoothPlastic', shape=2 if kd == 'c' else None); kd == 'e' and Inst('SpecialMesh', 'Mesh', i, MeshType=Tok(3))      # 3 = ทรงกลม
             tip = min(q[1][2] - .3 for q in L); w.m.attr(Base=tip*.55, Tip=tip, TipY=0.0)
     for k, d in json.load(open(os.path.join(root, 'tools', 'bows.json'))).items():      # ธนู สร้างจาก concepts/bows/export.py
         g = Inst('Folder', k, f); a = STATS['parts']; t = d['string']; bow = t['kind'] == 'bow'

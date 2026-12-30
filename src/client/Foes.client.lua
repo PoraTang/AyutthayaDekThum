@@ -33,6 +33,7 @@ local function look(id)
 end
 -- โล่ คบเพลิง และดวงไฟ: ตามมือซ้ายแต่ตั้งตรงเสมอ
 local function carry(u, id)
+	if Art[id].exact then return end
 	local rows = {}; for _, r in ipairs(Art[id].p) do if HANDS[r[1]] then table.insert(rows, r) end end
 	if id == "e12" then rows = Art.torch end
 	if #rows == 0 then return end
@@ -40,7 +41,9 @@ local function carry(u, id)
 	u.carry = b; u.shield = rows[1][1] == "CarryL"
 	if not u.shield then local l = Instance.new("PointLight"); l.Color, l.Range, l.Brightness, l.Parent = id == "e12" and Color3.fromRGB(255, 160, 70) or Color3.fromRGB(90, 240, 180), 14, 1.1, b end
 end
-local function held(u)
+local function held(u, key)
+	for _, l in ipairs(u.loose) do l.b.CFrame = CF((l.hand.CFrame * (l.at or CFrame.identity)).Position) * u.root.CFrame.Rotation end
+	if u.spec.art.exact and key then local off = key.left == "grip"; if off ~= u.stow then u.stow = off; for _, p in ipairs(u.m.Held:GetChildren()) do p.LocalTransparencyModifier = off and 1 or 0 end end end -- มือซ้ายต้องจับด้าม เก็บของที่ถืออยู่ก่อน
 	local h = u.carry and u.m:FindFirstChild("LeftHand"); if not h then return end
 	local r = u.root.CFrame.Rotation; u.carry.CFrame = CF(h.Position) * r * CF(0, 0, u.shield and -0.55 or 0)
 end
@@ -87,7 +90,7 @@ for i = 1, 3 do local h = Instance.new("Highlight"); h.FillColor, h.FillTranspar
 local function blink(m) local b = flash[1]; for _, x in ipairs(flash) do if x.h.Adornee == m then b = x; break end; if x.t < b.t then b = x end end; b.h.Adornee, b.h.Enabled, b.t = m, true, os.clock() end
 local function make(m)
 	local kind, id = m:GetAttribute("Enemy"), m:GetAttribute("Form")
-	local spec = table.clone(look(id)); spec.look = table.clone(spec.look); local g = m:GetScale(); spec.grow = g; for _, k in ipairs({ "h", "w", "hd", "d" }) do spec.look[k] = spec.look[k] * g end -- ตัวใหญ่ขยายทุกด้าน ไม่ใช่ยืดแค่ความสูง
+	local spec = table.clone(look(id)); spec.look = table.clone(spec.look); local g = m:GetScale(); spec.grow = g; for _, k in ipairs({ "h", "w", "hd", "d" }) do spec.look[k] = (spec.look[k] or 1) * g end -- ตัวใหญ่ขยายทุกด้าน ไม่ใช่ยืดแค่ความสูง
 	local u = Bodies.build(spec)
 	local hum, root = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
 	if not u then return end
@@ -216,12 +219,12 @@ local function animate(u, dt, now)
 			elseif not (ready and run <= 0.35) then key.left = { -1.0, -0.72 + 0.2 * run + 0.12 * math.abs(s), -0.22 - (0.35 + 0.4 * run) * s } end
 			rate = 24
 		else
-			key = table.clone(ready and u.st.guard or u.st.free)
+			key = not ready and u.spec.art.exact and Parts.stand(u.spec.art, u.t) or table.clone(ready and u.st.guard or u.st.free) -- ยังไม่เห็นผู้เล่น ยืนท่าเดียวกับแบบ
 			local b = sin(u.t * (ready and 2.6 or 1.7)); local w = sin(u.t * 1.1)
-			key.r = { key.r[1], key.r[2] + 0.04 * b, key.r[3] }
+			if not key.raw then key.r = { key.r[1], key.r[2] + 0.04 * b, key.r[3] } end
 			local bd, hp = key.body or { 0, 2, 0 }, key.hip or { 0, -0.04, 0, 0 }
-			key.body = { bd[1] + (ready and 3 * w or 0), bd[2] + 1.6 * sin(u.t * 2.6 - 1), bd[3] or 0 }
-			key.hip = { hp[1] + 0.06 * w, hp[2] + 0.04 * b, hp[3], hp[4] }
+			if not key.raw then key.body = { bd[1] + (ready and 3 * w or 0), bd[2] + 1.6 * sin(u.t * 2.6 - 1), bd[3] or 0 }
+			key.hip = { hp[1] + 0.06 * w, hp[2] + 0.04 * b, hp[3], hp[4] } end
 			key.feet = key.feet or { l = { -0.8, 0.22, 16 }, r = { 0.82, -0.22, -20 } }
 			key.left = key.left or not key.off and HANG or nil
 			local turn = angle(want - u.yaw)
@@ -254,7 +257,7 @@ local function animate(u, dt, now)
 	local j = (now - u.jolt) / 0.26
 	apply(u, out, dt, rate, spin, flip, hop)
 	if j < 1 then local h = sin(pi * j ^ 0.55) * 0.34; u.r.j.Waist.Transform = u.r.j.Waist.Transform * ANG(h, h * 0.8 * u.side, 0); u.r.j.Neck.Transform = u.r.j.Neck.Transform * ANG(h * 0.6, 0, 0) end
-	held(u); F.ribbons(u, d)
+	held(u, key); F.ribbons(u, d)
 	if near(pos) < 75 then F.mood(u, j < 1 and "hurt" or a and a.name ~= "flinch" and a.t > a.wind * 0.4 and "yell" or u.hot and "fight" or nil) end
 end
 

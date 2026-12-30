@@ -57,8 +57,28 @@ local function arm(m, id, parent)
 		end
 	end
 end
+-- ตัวที่เป็นแบบทั้งตัว: สร้างจากก้อนของแบบล้วน ๆ (spec.face = หน้า ผม หนวดของผู้เล่น)
+local function exact(spec)
+	local a, g, head = spec.art, spec.grow or 1, nil
+	if spec.face then local b = base(); if not b then return end; head = b.Head; for _, d in ipairs(head:GetChildren()) do if not d:IsA("DataModelMesh") then d:Destroy() end end; head.Parent = nil; b:Destroy(); head.Anchored = false end
+	local m, r = Parts.rig(a, g, head)
+	if spec.face then head.Color = Color3.fromHex(spec.face.skin); Look.wear(m, spec.face) else local f = Instance.new("Folder"); f.Name = "LookParts"; f.Parent = m end
+	m.Parent = folder
+	local held, loose = Instance.new("Folder"), {}; held.Name = "Held"; held.Parent = m
+	for _, q in ipairs(a.p) do
+		local n = q[1]
+		if n == "HeldR" or n == "HeldL" then Parts.weld(m[n == "HeldR" and "RightHand" or "LeftHand"], q, g, GRIP, nil, held)
+		elseif n == "CarryR" or n == "CarryL" then
+			local l = loose[n]; if not l then l = { b = Parts.bone(m, "Carry"), hand = m[n == "CarryR" and "RightHand" or "LeftHand"], at = GRIP }; loose[n] = l; table.insert(loose, l) end
+			Parts.weld(l.b, q, g, nil, nil, l.b)
+		else Parts.weld(m[n], q, g, spec.face and n == "Head" and CF(0, -0.6 * g, 0) or nil, spec.face and spec.face.skin, m.LookParts) end
+	end
+	local c = P.measure(r); c.skirt = a.gown; Parts.fit(c, a, g); r.hum = nil
+	return { m = m, r = r, c = c, root = r.root, cur = {}, t = math.random() * 20, spec = spec, loose = loose, lookY = 0, lookX = 0, step = 0, late = 0 }
+end
 -- คืนตัวละครพร้อมใช้ (ใช้เวลาสองสามเฟรม)
 local function build(spec, lantern)
+	if spec.art and spec.art.exact then return exact(spec) end
 	local m = base(); if not m then return end
 	m.Name = "Person"; m:PivotTo(store); m.Parent = folder
 	Look.scale(m, spec.look); task.wait(); task.wait()

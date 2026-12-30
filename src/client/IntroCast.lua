@@ -47,12 +47,10 @@ local Man = {}; Man.__index = Man
 -- look = หน้าตาผู้เล่น (ใช้กับตัวเอกเท่านั้น): หัว ผม หนวด และสีผิวเป็นของผู้เล่น ชุดเป็นของฉาก
 local function spec(id, look)
 	local a = Art[id]; if not look then return Parts.look(a) end
-	a = table.clone(a); a.p = table.clone(a.p); a.keepFace = true
-	for i, r in ipairs(a.p) do if r[12] == "SKIN" then r = table.clone(r); r[12] = look.skin; a.p[i] = r end end
 	local s = Parts.look(a); local l = table.clone(look)
 	l.shirt, l.pant, l.sash, l.acc = "none", "none", "none", {}
 	if id == "hero" then l.hair = "bald" end -- ผมอยู่ใต้หมวกเหล็ก
-	s.look = l; return s
+	s.face = l; return s
 end
 function A.man(id, look)
 	local s = type(id) == "string" and spec(id, look) or id
@@ -66,7 +64,7 @@ function Man:put(root, key, c)
 	local out, weapon = P.solve(c or self.c, key, { grip = key.grip or 0.5, legs = true })
 	if key.nod or key.turn then out.Neck = out.Neck * ANG(0, rad(key.turn or 0), 0) * ANG(rad(key.nod or 0), 0, 0) end
 	for _, n in ipairs(JOINTS) do if out[n] then self.r.j[n].Transform = out[n] end end
-	for _, l in ipairs(self.loose) do if l.hand then l.b.CFrame = CF(l.hand.Position) * root.Rotation end end
+	for _, l in ipairs(self.loose) do if l.hand then l.b.CFrame = CF((l.hand.CFrame * (l.at or CFrame.identity)).Position) * root.Rotation end end
 	return weapon and root * weapon -- ปลายอาวุธชี้ไปทาง -Z ของค่านี้
 end
 function Man:mood(name) if self.face == name then return end; self.face = name; local f = self.m:FindFirstChild("LookParts"); f = f and f:FindFirstChild("Face"); if f and Faces.custom(f) then Faces.express(f, name) end end

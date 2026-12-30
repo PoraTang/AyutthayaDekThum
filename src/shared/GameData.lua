@@ -129,7 +129,7 @@ G.enemies = {
 
 -- อาวุธที่มีแต่ศัตรูถือ (model = ยืมรูปจากอาวุธอื่น, style = ชุดท่า)
 G.foeArms = {
-	foe_axe = { style = "pole", reach = 9.5 }, foe_hatchet = { reach = 8 }, foe_pestle = { style = "pole", reach = 9.5 }, foe_mace = { style = "pole", reach = 9.5 }, foe_club = { style = "pole", reach = 8.5 }, foe_sling = { style = "bow", fx = C(150, 142, 130) }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
+	foe_axe = { style = "pole", reach = 9.5 }, foe_hatchet = { reach = 8 }, foe_machete = { reach = 8 }, foe_knife = { reach = 8 }, foe_pestle = { style = "pole", reach = 9.5 }, foe_mace = { style = "pole", reach = 9.5 }, foe_club = { style = "pole", reach = 8.5 }, foe_sling = { style = "bow", fx = C(150, 142, 130) }, foe_trident = { style = "pole", reach = 10.5, fx = C(90, 240, 180) }, foe_jade_spear = { style = "pole", reach = 10, fx = C(90, 240, 180) },
 	foe_jade_sword = { fx = C(120, 255, 200) }, foe_bow = { style = "bow", fx = C(90, 240, 180) }, foe_pike = { model = "spear", reach = 8.5 }, foe_halberd = { model = "glaive", reach = 9 },
 }
 -- แบบย่อยของศัตรูแต่ละกลุ่ม: art = หน้าตาใน FoeArt, w = โอกาสออก (มากกว่า = บ่อยกว่า), hp damage money xp = คูณจากค่าของกลุ่ม
@@ -150,12 +150,12 @@ G.enemies.m_fist = { name = "ครูหมัดเหล็ก", hp = 100, da
 G.forms = {
 	sg_lead = { { art = "e3", name = "นายกองหน้าอังวะ", arm = "glaive", w = 1, scale = 1.45 } },
 	sita_bandit = {
-		{ art = "sb1", name = "ลูกน้องโจร", arm = "machete", w = 3 },
+		{ art = "sb1", name = "ลูกน้องโจร", arm = "foe_machete", w = 3 },
 		{ art = "sb2", name = "โจรขวาน", arm = "foe_hatchet", w = 1, hp = 1.4, damage = 1.2, speed = 0.92, scale = 1.06 },
 	},
 	boss_buffalo = { { art = "buffalo", name = "โจรเขาควาย", arm = "foe_pestle", w = 1, scale = 1.45 } },
 	monkey = {
-		{ art = "mk2", name = "ลิงมีดพร้า", arm = "machete", w = 3 },
+		{ art = "mk2", name = "ลิงมีดพร้า", arm = "foe_knife", w = 3 },
 		{ art = "mk3", name = "ลิงไม้พลอง", arm = "foe_club", w = 2, hp = 1.2, speed = 0.94 },
 		{ art = "mk1", name = "ลิงหนังสติ๊ก", arm = "foe_sling", w = 2, hp = 0.7, damage = 0.8, shoot = 38, stone = true },
 	},

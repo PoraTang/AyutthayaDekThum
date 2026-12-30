@@ -43,15 +43,15 @@ local function orient(pos, u, U, h, pivot)
 	return CF(pos) * R * CF(-pivot)
 end
 -- แขนหรือขาสองท่อน: S = จุดหมุนบน, W = จุดที่ข้อปลายต้องไปถึง, pole = ทิศที่ศอก/เข่าชี้
-local function limb(S, W, a, b, pole, flip)
+local function limb(S, W, a, b, pole, flip, reach)
 	local la, lb = a.Magnitude, b.Magnitude
-	local d = W - S; local l = math.clamp(d.Magnitude, math.abs(la - lb) + 0.02, (la + lb) * 0.999)
+	local d = W - S; local l = math.clamp(d.Magnitude, math.abs(la - lb) + 0.02, (la + lb) * (reach or 0.999))
 	d = d.Magnitude > 1e-4 and d.Unit or Vector3.new(0, -1, 0)
 	local p = pole - d * d:Dot(pole); p = p.Magnitude > 1e-3 and p.Unit or d:Cross(Vector3.xAxis).Unit
 	local x = (la * la - lb * lb + l * l) / (2 * l); local y = math.sqrt(math.max(0, la * la - x * x))
 	local E = S + d * x + p * y; W = S + d * l
 	local h = p:Cross(d) * (flip and -1 or 1)
-	return E, W, h
+	return E, W, h, p
 end
 function P.aim(b) return ANG(0, rad(b[1]), 0) * ANG(rad(b[2]), 0, 0) * ANG(0, 0, rad(b[3] or 0)) end
 local function vec(t, s) return V3(t[1] * s, t[2] * s, t[3] * s) end
@@ -70,12 +70,16 @@ function P.solve(c, key, opt)
 	local face = UT.Rotation:Inverse() * ANG(0, rad(body[1] * 0.12), 0) * ANG(-rad(body[2] * 0.25), 0, 0)
 	out.Neck = CFrame.identity:Lerp(face, 0.92)
 	local spin = UT.Rotation
+	-- หุ่นที่เป็นแบบทั้งตัว (c.exact): แขนพับตามทิศศอกของแบบ และคนตัวกว้างกางมือออกตามไหล่   key.raw = ท่าจากแบบตรง ๆ ไม่ปรับอะไร
+	local E3, step = c.exact, key.raw and c.leg / 1.9 or c.leg / 1.72
+	local function vec(t, s) return V3((E3 and not key.raw and t[1] + c.out * math.clamp(t[1] / 1.2, -1, 1) or t[1]) * s, (E3 and not key.raw and t[2] - 0.22 * math.clamp(-t[2], 0, 1) or t[2]) * s, t[3] * s) end -- ไหล่ของแบบต่ำกว่าหุ่นปกติ แขนที่ห้อยจึงลงต่ำตาม
 	local function arm(side, hand, pole)
 		local s = side == "Right" and 1 or -1
 		local sh, el, wr = side .. "Shoulder", side .. "Elbow", side .. "Wrist"
 		local S = UT * A[sh].Position
 		local a, b = A[el].Position - B[sh].Position, A[wr].Position - B[el].Position
-		local E, W, h = limb(S, hand * B[wr].Position, a, b, spin * (pole or V3(s * 0.75, -1, 0.35)))
+		local E, W, h, p = limb(S, hand * B[wr].Position, a, b, spin * (pole or E3 and V3(E3[side][1], E3[side][2], E3[side][3]) or V3(s * 0.75, -1, 0.35)))
+		if E3 then h = p * s end
 		local up = orient(S, a.Unit, (E - S).Unit, h, B[sh].Position)
 		local lo = orient(E, b.Unit, (W - E).Unit, h, B[el].Position)
 		out[sh] = A[sh]:Inverse() * UT:Inverse() * up * B[sh]
@@ -86,18 +90,19 @@ function P.solve(c, key, opt)
 	local function bare(side, t, pole)
 		local at = UT * vec(t, c.arm)
 		local dn = t.fingers and (spin * vec(t.fingers, 1)).Unit or (at - UT * A[side .. "Shoulder"].Position).Unit; local f = V3(0, 0, -1); f = f - dn * dn:Dot(f); f = f.Magnitude > 0.05 and f.Unit or V3(0, 1, 0)
-		arm(side, CFrame.fromMatrix(at, dn:Cross(f) * 1, -dn, -f) * CF(0, 0.1, 0), pole and vec(pole, 1))
+		arm(side, CFrame.fromMatrix(at, dn:Cross(f) * 1, -dn, -f) * CF(0, E3 and 0.15 or 0.1, 0), pole and vec(pole, 1))
 	end
 	local function leg(side, foot, pole)
 		local hp, kn, an = side .. "Hip", side .. "Knee", side .. "Ankle"
 		local S = LT * A[hp].Position
 		local a, b = A[kn].Position - B[hp].Position, A[an].Position - B[kn].Position
-		local E, W, h = limb(S, foot * B[an].Position, a, b, pole, true)
+		local E, W, h = limb(S, foot * B[an].Position, a, b, pole, true, c.reach)
 		local up = orient(S, a.Unit, (E - S).Unit, h, B[hp].Position)
 		local lo = orient(E, b.Unit, (W - E).Unit, h, B[kn].Position)
 		out[hp] = A[hp]:Inverse() * LT:Inverse() * up * B[hp]
 		out[kn] = A[kn]:Inverse() * up:Inverse() * lo * B[kn]
-		out[an] = (A[an]:Inverse() * lo:Inverse() * foot * B[an]).Rotation
+		out[an] = A[an]:Inverse() * lo:Inverse() * foot * B[an]
+		local slip = out[an].Position; out[an] = out[an].Rotation; if c.slip and slip.Magnitude > 1e-4 then out[an] = out[an] + slip * math.min(1, c.slip / slip.Magnitude) end -- เท้าของแบบแบนติดพื้น ขาสั้นกว่านิดได้
 	end
 	-- ตำแหน่งในท่าอิงไหล่มาตรฐาน จึงเลื่อนตามความกว้างและช่วงแขนจริง
 	local function place(t, dir) return UT * CF(vec(t, c.arm)) * (key.world and spin:Inverse() or CFrame.identity) * dir end
@@ -122,9 +127,9 @@ function P.solve(c, key, opt)
 	if opt.legs and key.feet then
 		for side, t in pairs({ Left = key.feet.l, Right = key.feet.r }) do
 			local yaw = ANG(0, rad(t[3] or 0), 0)
-			local foot = CF((c.skirt and math.clamp(t[1], -0.52, 0.52) or t[1]) * c.leg / 1.72, c.floor + c.foot + (t[4] or 0) * (t[6] and c.leg / 1.72 or 1), t[2] * c.leg / 1.72) * yaw
+			local foot = CF((c.skirt and math.clamp(t[1], -0.52, 0.52) or t[1]) * step, c.floor + c.foot + (t[4] or 0) * (t[6] and c.leg / 1.72 or 1), t[2] * step) * yaw
 			if t[4] then foot = foot * ANG(-rad(t[6] and t[5] or 28 * t[4]), 0, 0) end
-			leg(side, foot, t[6] and V3(t[6], t[7], t[8]) or yaw * V3(side == "Left" and -0.15 or 0.15, 0, -1)) -- t[5-8] = กดปลายเท้าและทิศเข่า (เข่า เตะ)
+			leg(side, foot, t[6] and V3(t[6], t[7], t[8]) or yaw * V3((side == "Left" and -1 or 1) * (E3 and 0.12 or 0.15), 0, -1)) -- t[5-8] = กดปลายเท้าและทิศเข่า (เข่า เตะ)
 		end
 	end
 	return out, weapon
