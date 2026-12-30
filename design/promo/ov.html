@@ -1,0 +1,16 @@
+<meta charset=utf8><style>@font-face{font-family:C;src:url(ch.woff2)}@font-face{font-family:K;src:url(kn.woff2)}@font-face{font-family:KL;src:url(kl.woff2)}
+body{margin:0;width:1080px;height:1920px;position:relative;overflow:hidden;background:transparent}
+.t{position:absolute;left:60px;right:60px;text-align:center;white-space:nowrap}
+.a{line-height:1.45;position:relative;display:inline-block;padding:0 .12em}.a i{font-style:normal;position:absolute;left:.12em;top:0}
+.o{color:#3c0a06;-webkit-text-stroke:.17em #3c0a06;paint-order:stroke;stroke-linejoin:round;filter:drop-shadow(0 .05em .02em #1c0503) drop-shadow(0 .05em .16em #000c)}
+.g{background:linear-gradient(#fff6c8 24%,#ffd24d 48%,#e8941a 66%,#ffdf7a 84%);-webkit-background-clip:text;color:transparent}.w{color:#fffaf0}
+.K{font-family:K,KL}.C{font-family:C,KL}
+.s{font-family:K,KL;color:#fff4d8;background:linear-gradient(90deg,#8c120c00,#a3160e 16%,#a3160e 84%,#8c120c00);display:inline-block;padding:6px 110px;margin-top:4px}
+</style><div id=r></div><script>
+const X=(t,c,f,z)=>`<div class="a ${f}" style="font-size:${z}px"><span class=o>${t}</span><i class=${c}>${t}</i></div>`
+const say=(a,z=70)=>`<div class=t style="top:1290px">${X(a,'w','K',z)}</div>`
+const act=(a,b,z=128,y=1270)=>`<div class=t style="top:${y}px">${X(a,'g','C',z)}<br>${b?`<div class=s style="font-size:46px">${b}</div>`:''}</div>`
+const end=n=>`<div class=t style="top:${n?300:380}px">${n?X(n,'g','C',150)+`<br><div class=s style="font-size:46px">ผจญภัย · ลงยันต์ · ทำศึก</div>`:X('ผจญภัย<br>ลงยันต์ ทำศึก','g','C',120)}</div>`
+const L={'01':say('เมื่อกี้…ผมยังเดินกลับบ้านอยู่เลย',60),'02':say('แล้วที่นี่มัน…ที่ไหน!?',80),'03':act('กรุงศรีอยุธยา','หลุดมาในยุคแห่งศึก',122),'04':act('เริ่มจากศูนย์','ที่หมู่บ้านเล็กๆ ชื่อบ้านสีทา',126),'05':act('จับดาบ','',150),'06':act('สู้กองโจร','ปกป้องหมู่บ้าน',140),'07':act('ล้มบอสตัวแรก','โจรเขาควาย',122),'08':act('ลงยันต์','ปลุกพลังในตัวคุณ',160,230),'09':act('ปล่อยพลังยันต์','มีให้เลือก 30 ลาย',122),'10':act('ลงดันเจี้ยน','',138),'11':act('ล่าบอส','',160),'12':act('ยิ่งลึก ยิ่งโหด','',120),'13':act('ขี่ม้าผจญภัย','ทั่วแผ่นดินอยุธยา',126),'14':act('นำทัพออกศึก','',128),'15':act('ยุทธหัตถี','ชนช้าง ตัดสินศึก',160,230),'16':act('จากเด็กธรรมดา','สู่ตำนานแห่งกรุงศรี',112,1350),
+'17a':end('หลุดกรุงศรี'),'17n':end(''),'17b':`<div class=t style="top:1190px">${X('แล้วพบกันเร็วๆ นี้','w','K',92)}<br><div class=s style="font-size:42px;background:none;color:#ffe3a0;text-shadow:0 3px 10px #000c">Roblox · bloxverse</div></div>`}
+window.keys=Object.keys(L);window.show=k=>{r.innerHTML=L[k]}</script>

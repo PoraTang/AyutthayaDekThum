@@ -1,0 +1,2 @@
+. /tmp/claude-0/s/399203319856/scratchpad/env.sh
+echo ${@:-s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 s13 s14 s15 s16} | tr ' ' '\n' | xargs -P4 -I{} sh -c 'SID={} $P/v/bin/python $P/pr/mock.py 24 0 1 1 0 $P/pr/d/{}.luau && timeout 100 $P/luau/luau $P/pr/d/{}.luau > $P/pr/d/{}.txt 2>$P/pr/d/{}.err; grep "!!" $P/pr/d/{}.txt | head -3 | cut -c1-300; head -c 400 $P/pr/d/{}.err; ls -la $P/pr/d/{}.txt | cut -d" " -f5'
