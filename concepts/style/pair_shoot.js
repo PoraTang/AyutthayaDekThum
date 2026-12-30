@@ -1,0 +1,5 @@
+// node pair_shoot.js <โฟลเดอร์ที่มี node_modules/three> <p.json> <โฟลเดอร์ปลายทาง>
+const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require('playwright');const[,,three,J,out]=process.argv;
+const srv=http.createServer((q,r)=>{const u=q.url,f=u==='/'?path.join(__dirname,'pair.html'):u==='/now.json'?J:u.startsWith('/three/')&&!u.includes('..')?path.join(three,'node_modules',u.slice(7)):null;if(!f||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('.js')?'text/javascript':f.endsWith('.json')?'application/json':'text/html'});fs.createReadStream(f).pipe(r)}).listen(0,'127.0.0.1',async()=>{
+ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),p=await b.newPage({viewport:{width:680,height:680}});p.on('pageerror',e=>console.log(String(e)));await p.goto(`http://127.0.0.1:${srv.address().port}/`);await p.waitForFunction('window.ready',null,{timeout:15000});
+ for(const k of Object.keys(JSON.parse(fs.readFileSync(J)))){await p.evaluate(k=>shot(k,680),k);await p.screenshot({path:path.join(out,k+'.png')})}await b.close();srv.close()});

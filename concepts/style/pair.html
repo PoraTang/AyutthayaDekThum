@@ -1,0 +1,13 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;overflow:hidden}</style>
+<script type=importmap>{"imports":{"three":"/three/three/build/three.module.js"}}</script>
+<script type=module>
+import * as T from 'three'; const V=(x,y,z)=>new T.Vector3(x,y,z);
+const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;document.body.append(R.domElement);
+const w=new T.BufferGeometry(),P=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]],F=[[0,1,2],[0,2,3],[3,2,5],[3,5,4],[0,4,5],[0,5,1],[0,3,4],[1,5,2]];w.setAttribute('position',new T.Float32BufferAttribute(F.flat().flatMap(i=>P[i]),3));w.computeVertexNormals();
+const g={b:new T.BoxGeometry(1,1,1),c:new T.CylinderGeometry(.5,.5,1,28),e:new T.SphereGeometry(.5,24,16),w,k:w},D=await(await fetch('/now.json')).json();
+window.shot=(k,W)=>{const s=new T.Scene();s.background=new T.Color(0xE9DCC0);const G=new T.Group();s.add(G);for(const p of D[k]){const o=new T.Mesh(g[p[0]],new T.MeshStandardMaterial({color:p[16],roughness:.85,side:T.DoubleSide})),r=p.slice(7,16),m=new T.Matrix4().set(r[0],r[1],r[2],p[1],r[3],r[4],r[5],p[2],r[6],r[7],r[8],p[3],0,0,0,1);m.scale(V(p[4],p[5],p[6]));o.matrixAutoUpdate=false;o.matrix.copy(m);o.castShadow=o.receiveShadow=true;G.add(o)}
+ G.rotation.y=Math.PI-.42;const B=['_a','_b'].map(e=>D[k.slice(0,-2)+e]).flat().reduce((m,p)=>Math.max(m,p[2]+Math.max(p[5]*.5,0)*(p[7]*0+1)),5),H=Math.min(8.8,Math.max(6,B));
+ const f=new T.Mesh(new T.CylinderGeometry(3.2,3.35,.3,48),new T.MeshStandardMaterial({color:0xBBAA86,roughness:1}));f.position.y=-.15;f.receiveShadow=true;const q=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:0xD9C69E,roughness:1}));q.rotation.x=-Math.PI/2;q.position.y=-.3;q.receiveShadow=true;s.add(f,q);
+ const l=new T.DirectionalLight(0xFFEBCB,3);l.position.set(-7,13,10);l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-8,right:8,top:10,bottom:-8});l.shadow.normalBias=.03;s.add(l,new T.HemisphereLight(0xE4EEFF,0xA08A62,1.6));
+ R.setSize(W,W);const C=new T.PerspectiveCamera(28,1,.1,200),d=H*2.25+2;C.position.set(0,H*.5+2.2,d);C.lookAt(0,H*.47,0);R.render(s,C)};window.ready=1;
+</script>
